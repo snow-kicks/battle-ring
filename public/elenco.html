@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elenco cartum</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #b7a8ff; overflow: hidden; font-family: Impact, "Arial Black", sans-serif; }
+  #barra { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; background: #140a26; }
+  button { font: inherit; font-size: 14px; letter-spacing: 1px; padding: 6px 10px; border: 2px solid #140a26; border-radius: 8px; background: #fff1d0; color: #140a26; cursor: pointer; }
+  button.on { background: #ffd23f; }
+  #nomes { position: fixed; top: 10px; left: 0; right: 0; text-align: center; color: #140a26; font-size: 18px; letter-spacing: 1px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="nomes"></div>
+<div id="barra"></div>
+<script type="module">
+// Galeria do elenco: os 6 lutadores lado a lado, com um botão por animação.
+// Endereço: /elenco   |   ?anim=punch&t=0.24 congela num instante   |   ?giro=0 para a câmera parada
+import * as THREE from 'three';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { ELENCO_CARTUM } from '/elenco-cartum.js';
+
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const fx = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.08, 0.04, 0.15] });
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb7a8ff);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sol = new THREE.DirectionalLight(0xffffff, 1.7); sol.position.set(3, 6, 5); scene.add(sol);
+const chao = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: 0x9d8cf0 }));
+chao.rotation.x = -Math.PI / 2; chao.material.userData.outlineParameters = { visible: false }; scene.add(chao);
+
+const degraus = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
+degraus.minFilter = degraus.magFilter = THREE.NearestFilter; degraus.needsUpdate = true;
+const lutadores = ELENCO_CARTUM.map((mc, i) => {
+  const { scene: modelo, animations } = mc.build();
+  modelo.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = new THREE.MeshToonMaterial({ color: o.material.color, gradientMap: degraus }); });
+  modelo.position.x = (i - (ELENCO_CARTUM.length - 1) / 2) * 1.25;
+  scene.add(modelo);
+  const mixer = new THREE.AnimationMixer(modelo);
+  const acoes = Object.fromEntries(animations.map(c => [c.name, mixer.clipAction(c)]));
+  return { modelo, mixer, acoes };
+});
+document.getElementById('nomes').textContent = ELENCO_CARTUM.map(m => `${m.nome} (${m.papel})`).join('   ·   ');
+
+const barra = document.getElementById('barra');
+let atual = null;
+function tocar(nome) {
+  atual = nome;
+  for (const l of lutadores) { l.mixer.stopAllAction(); l.acoes[nome].reset().play(); }
+  for (const b of barra.children) b.classList.toggle('on', b.textContent === nome);
+}
+for (const nome of Object.keys(lutadores[0].acoes)) {
+  const b = document.createElement('button'); b.textContent = nome; b.onclick = () => tocar(nome); barra.appendChild(b);
+}
+tocar(q.get('anim') || 'idle');
+
+const tFixo = q.has('t') ? parseFloat(q.get('t')) : null;
+const giro = q.get('giro') !== '0';
+const relogio = new THREE.Clock();
+function quadro() {
+  const dt = relogio.getDelta(), w = innerWidth, h = innerHeight;
+  if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h); fx.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  for (const l of lutadores) { if (tFixo !== null) l.mixer.setTime(tFixo); else l.mixer.update(dt); }
+  const a = q.has('ang') ? parseFloat(q.get('ang')) : (giro ? Math.sin(relogio.elapsedTime * 0.5) * 0.7 : 0);
+  const dist = Math.max(9, 14.5 / camera.aspect);
+  camera.position.set(Math.sin(a) * dist, 1.9, Math.cos(a) * dist); camera.lookAt(0, 0.85, 0);
+  fx.render(scene, camera);
+  requestAnimationFrame(quadro);
+}
+quadro();
+</script>
+</body>
+</html>

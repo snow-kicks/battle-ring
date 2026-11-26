@@ -183,7 +183,69 @@
       opacity: 0; transition: opacity 0.15s;
     }
     #powerFlash.show { opacity: 1; }
+
+    /* ===== ESTILO CARTUM (etapa 4): HUD e avisos. Só vale com body.cartum (some com ?estilo=classico) ===== */
+    body.cartum { --tinta:#140a26; --creme:#f4ead2; --amarelo:#ffd23f; --vermelho:#ff5d5d; --roxo:#3a2470;
+      --display: 'Anton', Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif; }
+    body.cartum .top-pill, body.cartum .round-pill, body.cartum .timer-pill,
+    body.cartum #leaderboard, body.cartum .notif, body.cartum .guide-item {
+      backdrop-filter: none; background: var(--tinta); border: 2px solid var(--tinta);
+      box-shadow: 3px 4px 0 rgba(20,10,38,.55);
+    }
+    body.cartum .top-pill { border-color: var(--roxo); border-radius: 10px; font-family: var(--display); font-weight: 400; letter-spacing: .5px; font-size: 15px; }
+    body.cartum .top-pill .label { color: #b9a9e8; font-family: 'Segoe UI', sans-serif; }
+    body.cartum .round-pill { background: var(--amarelo); color: var(--tinta); border-color: var(--tinta); border-radius: 8px;
+      font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: 1px; transform: rotate(-2deg); }
+    body.cartum .timer-pill { border-color: var(--amarelo); border-radius: 10px; color: var(--creme);
+      font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1; padding: 5px 12px; }
+    body.cartum .timer-pill.urgent { color: var(--vermelho); border-color: var(--vermelho); }
+    body.cartum #leaderboard { border-color: var(--amarelo); border-radius: 10px; }
+    body.cartum .lb-title { font-family: var(--display); font-weight: 400; font-size: 13px; color: var(--amarelo); letter-spacing: 1.5px; }
+    body.cartum .lb-rank { font-family: var(--display); font-weight: 400; color: var(--amarelo); }
+    body.cartum .lb-score { color: var(--vermelho); }
+    body.cartum .guide-item { border-color: var(--roxo); }
+    body.cartum .guide-label { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: .5px; color: var(--amarelo); }
+    body.cartum .guide-desc { color: #b9a9e8; }
+    body.cartum .guide-gift .g-label { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .5px; color: var(--creme);
+      -webkit-text-stroke: 5px var(--tinta); paint-order: stroke fill; }
+
+    body.cartum .notif { border-color: var(--roxo); border-radius: 8px; font-size: 14px; transform-origin: left center;
+      animation: cartumEntra .28s cubic-bezier(.2,1.7,.4,1), fadeOut .5s ease-in 3.5s forwards; }
+    body.cartum .notif:nth-child(odd) { rotate: -1.2deg; }
+    body.cartum .notif:nth-child(even) { rotate: .8deg; }
+    body.cartum .notif strong { color: var(--amarelo); font-family: var(--display); font-weight: 400; letter-spacing: .5px; font-size: 1.08em; }
+    body.cartum .notif.out { background: var(--vermelho); border-color: var(--tinta); color: var(--tinta); }
+    body.cartum .notif.out strong { color: var(--tinta); }
+    body.cartum .notif.gift { background: var(--amarelo); border-color: var(--tinta); color: var(--tinta); }
+    body.cartum .notif.gift strong { color: var(--tinta); }
+    body.cartum .notif.power { background: var(--roxo); border-color: var(--amarelo); }
+    @keyframes cartumEntra { from { opacity: 0; transform: translateX(-30px) scale(.6); } to { opacity: 1; transform: none; } }
+
+    /* Faixa central: palavra grande com contorno e sombra deslocada, entra passando do ponto */
+    body.cartum #roundBanner { transition: opacity .12s; width: 96%; }
+    body.cartum #roundBanner h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 15vh, 120px); line-height: .95;
+      text-transform: uppercase; letter-spacing: 1px; color: var(--creme); text-shadow: 6px 8px 0 var(--tinta);
+      -webkit-text-stroke: 14px var(--tinta); paint-order: stroke fill; rotate: -4deg; animation: none; overflow-wrap: anywhere; }
+    body.cartum #roundBanner h2 { font-family: var(--display); font-weight: 400; font-size: clamp(20px, 4.5vh, 40px); margin-top: 10px;
+      display: inline-block; background: var(--vermelho); color: var(--tinta); padding: 2px 14px 4px; border: 3px solid var(--tinta);
+      text-shadow: none; rotate: 2deg; letter-spacing: 1px; text-transform: uppercase; }
+    body.cartum #roundBanner h2:empty { display: none; }
+    body.cartum #roundBanner.show h1 { animation: cartumPalavra .34s cubic-bezier(.2,1.8,.4,1) both; }
+    body.cartum #roundBanner.show h2 { animation: cartumPalavra .34s cubic-bezier(.2,1.8,.4,1) .12s both; }
+    @keyframes cartumPalavra { from { opacity: 0; transform: scale(.2) rotate(-14deg); } to { opacity: 1; transform: none; } }
+
+    /* Clarão de poder e aviso de presente (os estilos originais são inline, por isso o !important) */
+    body.cartum #powerFlash { background: var(--amarelo); mix-blend-mode: screen; transition: opacity .06s; }
+    body.cartum #powerFlash.show { opacity: .35; }
+    body.cartum #giftTier { font-family: var(--display); font-weight: 400 !important; font-size: 30px !important; letter-spacing: 3px !important;
+      text-shadow: none !important; background: var(--tinta); display: inline-block; padding: 2px 14px 5px; border: 3px solid currentColor; rotate: -3deg; }
+    body.cartum #giftUser { font-family: var(--display); font-weight: 400 !important; font-size: clamp(40px, 9vh, 76px) !important; line-height: 1;
+      color: var(--creme) !important; text-shadow: 5px 7px 0 var(--tinta) !important; -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill;
+      rotate: 2deg; text-transform: uppercase; overflow-wrap: anywhere; }
+    body.cartum #giftOverlay { background: radial-gradient(ellipse at center, transparent 35%, rgba(20,10,38,.7) 100%) !important; }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="game-frame">
@@ -262,33 +324,12 @@
         <div><div class="guide-label" style="color:#44ff44;">AUTO JOIN</div><div class="guide-desc">entrou na live = joga!</div></div>
       </div>
       <div class="guide-item">
-        <div class="guide-icon">❤️</div>
-        <div><div class="guide-label">LIKE</div><div class="guide-desc">Empurrão forte!</div></div>
-      </div>
-      <div class="guide-item">
         <div class="guide-icon">💬</div>
-        <div><div class="guide-label">CHAT</div><div class="guide-desc">Esquiva!</div></div>
+        <div><div class="guide-label">COMENTA</div><div class="guide-desc">Empurrão!</div></div>
       </div>
       <div class="guide-item">
-        <div class="guide-icon">➕</div>
-        <div><div class="guide-label">FOLLOW</div><div class="guide-desc">+Força</div></div>
-      </div>
-      <div class="guide-item">
-        <div class="guide-icon">🔄</div>
-        <div><div class="guide-label">SHARE</div><div class="guide-desc">Escudo</div></div>
-      </div>
-      <div class="guide-divider"></div>
-      <div class="guide-gift">
-        <span class="g-emoji">🌹</span><span class="g-label">= Força extra</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🍩</span><span class="g-label">= Pancada</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🦁</span><span class="g-label">= Onda de choque</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🐋</span><span class="g-label">= Meteoro!</span>
+        <div class="guide-icon">⚡</div>
+        <div><div class="guide-label">LIKE ou COMENTA "fast"</div><div class="guide-desc">Aumenta o ataque!</div></div>
       </div>
     </div>
 
@@ -299,6 +340,7 @@
     </div>
 
     <!-- Voice Commentary Text (shows what AI is saying) -->
+    <div id="somAviso" style="display:none; position:absolute; top:70%; left:50%; transform:translate(-50%,-50%); z-index:60; background:rgba(0,0,0,0.85); border:2px solid #ffcc00; border-radius:14px; padding:14px 22px; font-size:18px; font-weight:700; color:#ffcc00; text-align:center; cursor:pointer;">🔇 Clique na tela para ligar o som</div>
     <div id="voiceSubtitle" style="display:none; position:absolute; bottom:44px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.85); border-radius:12px; padding:8px 16px; font-size:13px; color:#fff; max-width:80%; text-align:center; pointer-events:none; line-height:1.4;"></div>
 
     <!-- Power Flash -->
@@ -385,6 +427,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { ELENCO_CARTUM } from '/elenco-cartum.js';
 
 // ===== CONFIG =====
 const MAX_PLAYERS = 20;
@@ -487,6 +531,13 @@ const MESHY_CHARACTERS = [
     animDurations: { punch:0.83, hit:0.33, death:2.38, dance:1.0, slam:0.46, dodge:1.46,
       block:1.21, spin:4.33, tantrum:2.5, kick:1.0, groundslam:1.25 }
   },];
+// Elenco alternativo: 6 lutadores originais feitos em código (public/elenco-cartum.js).
+// Com ?elenco=classico na URL o jogo volta aos modelos .glb da lista acima.
+const ELENCO_NOVO = new URLSearchParams(location.search).get('elenco') !== 'classico';
+if (ELENCO_NOVO) MESHY_CHARACTERS.splice(0, MESHY_CHARACTERS.length, ...ELENCO_CARTUM);
+// Lutador feito em código (build) ou arquivo .glb (path): os dois devolvem { scene, animations }
+const carregarPersonagem = async mc => mc.build ? mc.build() : loader.loadAsync(mc.path);
+const nomeDoPersonagem = id => (meshyTemplates[id] && meshyTemplates[id].nome) || id;
 // Loaded Meshy data: { path, preloaded, animMap } keyed by id
 const meshyTemplates = {};
 
@@ -504,6 +555,213 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.4;
+
+// ===== ESTILO CARTUM (etapa 1): sombra em degraus + contorno =====
+// Liga por padrão; abra com ?estilo=classico para o visual antigo.
+const ESTILO_CARTUM = new URLSearchParams(location.search).get('estilo') !== 'classico';
+document.body.classList.toggle('cartum', ESTILO_CARTUM); // liga o CSS do HUD de cartum
+const CARTUM = {
+  corContorno: [0.08, 0.04, 0.15], espLutador: 0.006, espArena: 0.003,
+  niveisCor: 5,        // reduz a textura dos lutadores a poucas faixas de cor (0 = não mexe)
+  corPiso: 0xb7a8ff,   // piso chapado no lugar da textura de pedra (null = mantém a textura)
+};
+const toonDegraus = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
+toonDegraus.minFilter = toonDegraus.magFilter = THREE.NearestFilter;
+toonDegraus.needsUpdate = true;
+let outlineFx = null;
+if (ESTILO_CARTUM) {
+  renderer.toneMapping = THREE.NoToneMapping; // cores chapadas, sem a curva de filme
+  outlineFx = new OutlineEffect(renderer, { defaultThickness: CARTUM.espLutador, defaultColor: CARTUM.corContorno });
+}
+// Troca os materiais realistas de um modelo por toon (mantém textura) e marca o contorno.
+function cartunizar(raiz, espessura = CARTUM.espLutador, corChapada = null) {
+  if (!ESTILO_CARTUM || !raiz) return;
+  raiz.traverse(child => {
+    if (!child.isMesh || child.userData.cartum) return;
+    const converte = m => {
+      if (!m || !m.isMeshStandardMaterial) return m;
+      const t = new THREE.MeshToonMaterial({
+        name: m.name, color: m.color, map: m.map, gradientMap: toonDegraus,
+        transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side,
+        emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
+      });
+      if (corChapada !== null) { t.map = null; t.color = new THREE.Color(corChapada); }
+      else if (t.map && CARTUM.niveisCor > 0) {
+        t.onBeforeCompile = sh => {
+          sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+            `#include <map_fragment>
+             diffuseColor.rgb = floor(diffuseColor.rgb * ${CARTUM.niveisCor}.0 + 0.5) / ${CARTUM.niveisCor}.0;`);
+        };
+        t.customProgramCacheKey = () => 'cartum-niveis-' + CARTUM.niveisCor;
+      }
+      t.userData.outlineParameters = { thickness: espessura, color: CARTUM.corContorno, visible: true };
+      m.dispose(); // as texturas continuam em uso pelo material novo
+      return t;
+    };
+    child.material = Array.isArray(child.material) ? child.material.map(converte) : converte(child.material);
+    child.userData.cartum = true;
+  });
+}
+// ----- Etapa 3: impacto de cartum (estrela + linhas, onomatopeia, amassar/esticar, clarão) -----
+function texturaCartum(desenha, tam = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = tam;
+  const g = c.getContext('2d'); g.translate(tam / 2, tam / 2); desenha(g, tam);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function caminhoEstrela(g, r, pontas) {
+  g.beginPath();
+  for (let i = 0; i < pontas * 2; i++) { const a = i * Math.PI / pontas, rr = i % 2 ? r * 0.45 : r;
+    g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+  g.closePath();
+}
+const texImpacto = ESTILO_CARTUM ? texturaCartum((g, tam) => {
+  g.lineCap = 'round'; g.strokeStyle = '#fff8e0';
+  for (let i = 0; i < 14; i++) { const a = i * 0.449, r0 = tam * 0.30, r1 = tam * (0.38 + (i % 3) * 0.045);
+    g.lineWidth = 3 + (i % 4) * 1.5; g.beginPath();
+    g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke(); }
+  g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#140a26';
+  caminhoEstrela(g, tam * 0.27, 8); g.fillStyle = '#ffd23f'; g.fill(); g.stroke();
+  caminhoEstrela(g, tam * 0.14, 8); g.fillStyle = '#ffffff'; g.fill();
+}) : null;
+const texPalavras = ESTILO_CARTUM ? ['PÁ!', 'POF!', 'TUM!', 'PLAFT!'].map(txt => texturaCartum((g, tam) => {
+  g.rotate(-0.12); g.font = `${tam * 0.3}px Impact, "Arial Black", sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = tam * 0.07; g.strokeStyle = '#140a26'; g.strokeText(txt, 0, 0);
+  g.fillStyle = '#ff5d5d'; g.fillText(txt, 0, 0);
+})) : [];
+const cartumFx = []; // sprites vivos: { sp, vida, dur, tam, sobe }
+function cartumSprite(tex, x, y, z, tam, dur, sobe = 0) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true,
+    rotation: (Math.random() - 0.5) * 0.9 }));
+  sp.position.set(x, y, z); sp.scale.setScalar(0.01); sp.renderOrder = 999;
+  scene.add(sp); cartumFx.push({ sp, vida: 0, dur, tam, sobe });
+}
+function matsDoLutador(p) {
+  if (!p._matsCartum) { p._matsCartum = [];
+    p.model.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && m.emissive) p._matsCartum.push(m); }); }
+  return p._matsCartum;
+}
+// Chamado quando um soco acerta: quem bate estica, quem apanha amassa e pisca.
+function cartumImpacto(atacante, alvo, nx, nz, forte) {
+  if (!ESTILO_CARTUM) return;
+  cartumSprite(texImpacto, alvo.x - nx * 0.35, alvo.y + 1.1, alvo.z - nz * 0.35, forte ? 2.2 : 1.1, forte ? 0.24 : 0.16);
+  alvo._amassa = forte ? 1 : 0.5; atacante._estica = forte ? 1 : 0.6; alvo._clarao = 0.07;
+  if (forte) {
+    cartumSprite(texPalavras[Math.floor(Math.random() * texPalavras.length)], alvo.x, alvo.y + 2.3, alvo.z, 1.9, 0.55, 1.2);
+    cartumCameraSoco(1);
+  }
+}
+// Teste manual pelo console: cartumTeste() dispara um impacto forte entre dois lutadores vivos.
+window.cartumTeste = () => {
+  const vivos = [...players.values()].filter(p => p.alive && p.model);
+  if (vivos.length < 2) return 'precisa de 2 lutadores';
+  const [a, b] = vivos; cartumImpacto(a, b, 1, 0, true); return `${a.nickname} -> ${b.nickname}`;
+};
+function atualizarCartumFx(dt) {
+  if (!ESTILO_CARTUM) return;
+  for (let i = cartumFx.length - 1; i >= 0; i--) {
+    const f = cartumFx[i]; f.vida += dt; const k = f.vida / f.dur;
+    if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); cartumFx.splice(i, 1); continue; }
+    const entra = Math.min(1, k / 0.3), pulo = 1 + 2.2 * Math.pow(entra - 1, 3) + 1.2 * Math.pow(entra - 1, 2); // passa do ponto e volta
+    f.sp.scale.setScalar(f.tam * Math.max(0.01, pulo)); f.sp.position.y += f.sobe * dt;
+    f.sp.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+  }
+  players.forEach(p => {
+    if (!p.model) return;
+    const a = p._amassa || 0, e = p._estica || 0;
+    if (a > 0 || e > 0 || p._escalaSuja) {
+      const base = p._escalaBase ?? (p._escalaBase = p.model.scale.x);
+      const onda = Math.cos((1 - a) * 9) * a;            // balança enquanto volta ao normal
+      const sy = 1 - 0.24 * onda + 0.10 * e, sxz = 1 + 0.20 * onda - 0.07 * e;
+      p.model.scale.set(base * sxz, base * sy, base * sxz);
+      p._amassa = Math.max(0, a - dt * 3.2); p._estica = Math.max(0, e - dt * 6);
+      p._escalaSuja = p._amassa > 0 || p._estica > 0;    // garante um último quadro na escala exata
+    }
+    if (p._clarao !== undefined) {
+      p._clarao -= dt; const v = p._clarao > 0 ? 0.55 : 0;
+      for (const m of matsDoLutador(p)) m.emissive.setScalar(v);
+      if (p._clarao <= 0) p._clarao = undefined;
+    }
+  });
+}
+
+// ----- Etapa 5: câmera de impacto (aproxima, inclina e treme; some sozinha em ~0,3 s) -----
+// É aplicada só na hora de desenhar e desfeita em seguida, para não brigar com a câmera automática.
+const CAM_SOCO = { zoomGraus: 7, inclinacao: 0.07, tremor: 0.22, queda: 3.4 };
+let camSoco = 0, camSocoLado = 1, camSocoAntes = performance.now();
+const camGuardada = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 55 };
+const camUltimo = { fov: 55, rolo: 0 }; // só para inspeção: cartumCamera()
+function cartumCameraSoco(forca = 1) {
+  if (!ESTILO_CARTUM || camSoco > 0.45) return;      // não reinicia no meio de outro impacto
+  camSoco = Math.min(1, forca); camSocoLado = Math.random() < 0.5 ? -1 : 1;
+}
+function cartumCameraAntes() {
+  const agora = performance.now(), dt = Math.min(0.1, (agora - camSocoAntes) / 1000); camSocoAntes = agora;
+  camGuardada.pos.copy(camera.position); camGuardada.quat.copy(camera.quaternion); camGuardada.fov = camera.fov;
+  camUltimo.fov = camera.fov; camUltimo.rolo = 0;
+  if (camSoco <= 0) return;
+  const k = camSoco * camSoco;                        // forte no começo, some suave
+  camera.fov = camGuardada.fov - CAM_SOCO.zoomGraus * k; camera.updateProjectionMatrix();
+  camera.rotateZ(camSocoLado * CAM_SOCO.inclinacao * k);
+  camera.translateX((Math.random() - 0.5) * CAM_SOCO.tremor * k);
+  camera.translateY((Math.random() - 0.5) * CAM_SOCO.tremor * k);
+  camUltimo.fov = camera.fov; camUltimo.rolo = camSocoLado * CAM_SOCO.inclinacao * k;
+  camSoco = Math.max(0, camSoco - dt * CAM_SOCO.queda);
+}
+function cartumCameraDepois() {
+  camera.position.copy(camGuardada.pos); camera.quaternion.copy(camGuardada.quat);
+  if (camera.fov !== camGuardada.fov) { camera.fov = camGuardada.fov; camera.updateProjectionMatrix(); }
+}
+window.cartumCamera = () => ({ fov: +camUltimo.fov.toFixed(2), rolo: +camUltimo.rolo.toFixed(3), soco: +camSoco.toFixed(2) });
+
+// ----- Etapa 2: cenário chapado, uma paleta por tema (as chaves são as de ARENA_THEMES) -----
+// ceu = faixas de cima para baixo, sem degradê. Com CARTUM.corPiso = null a arena mantém a textura.
+const CARTUM_PALETAS = {
+  blue_sky: { nome: 'Dia',        ceu: ['#3aa0ff', '#62bbff', '#9bd8ff', '#d9f2ff'], mar: '#1f7ad1', piso: '#f2c879', nuvem: '#ffffff', borda: '#ff5d5d' },
+  sunset:   { nome: 'Pôr do sol', ceu: ['#3a1e6e', '#8a2f7a', '#ff6b4a', '#ffc45e'], mar: '#4a2a8a', piso: '#e88a5a', nuvem: '#ffb07a', borda: '#ffd23f' },
+  night:    { nome: 'Noite',      ceu: ['#0d0b2e', '#1b1650', '#2e2378', '#4a35a0'], mar: '#15124a', piso: '#b7a8ff', nuvem: '#6f63c9', borda: '#ffd23f' },
+  forest:   { nome: 'Floresta',   ceu: ['#1f6b4a', '#38a169', '#8fd67a', '#e6f7a8'], mar: '#1c7a6a', piso: '#c9e06a', nuvem: '#f4ffd9', borda: '#ff5d5d' },
+  desert:   { nome: 'Doce',       ceu: ['#ff5fa2', '#ff8fb8', '#ffc27a', '#fff0b8'], mar: '#7a3fd1', piso: '#9be06a', nuvem: '#fff3d6', borda: '#7a3fd1' },
+};
+let paletaCartumAtual = 'blue_sky';
+function pintar(raiz, cor) {
+  raiz.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && m.color) m.color.set(cor); });
+}
+function aplicarPaletaCartum(nome = paletaCartumAtual) {
+  const pal = CARTUM_PALETAS[nome]; if (!pal) return;
+  paletaCartumAtual = nome;
+  const c = document.createElement('canvas'); c.width = 1; c.height = 256;
+  const g = c.getContext('2d'), h = 256 / pal.ceu.length;
+  pal.ceu.forEach((cor, i) => { g.fillStyle = cor; g.fillRect(0, Math.round(i * h), 1, Math.ceil(h)); });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  if (scene.background && scene.background.dispose) scene.background.dispose();
+  scene.background = tex;
+  if (typeof ocean !== 'undefined' && ocean) { cartunizar(ocean, 0); pintar(ocean, pal.mar); ocean.material.userData.outlineParameters.visible = false; }
+  if (typeof cloudGroup !== 'undefined') { cartunizar(cloudGroup, CARTUM.espArena); pintar(cloudGroup, pal.nuvem); }
+  if (typeof edgeRing !== 'undefined') edgeRing.material.color.set(pal.borda);
+  if (typeof arenaMesh !== 'undefined' && arenaMesh && CARTUM.corPiso !== null) pintar(arenaMesh, pal.piso);
+}
+
+// O OutlineEffect contorna toda malha; aqui desligamos o contorno do que não foi cartunizado
+// (partículas, mar, nuvens, auras), inclusive do que nasce no meio da partida.
+function desligarContornoDoResto() {
+  scene.traverse(o => {
+    if (!o.isMesh || o.userData.cartum || o.userData.semContorno) return;
+    // efeitos com brilho (emissive) viram cor chapada, sem depender de luz
+    const chapar = m => {
+      if (!m || !m.isMeshStandardMaterial || !(m.emissiveIntensity > 0) || m.emissive.getHex() === 0) return m;
+      const b = new THREE.MeshBasicMaterial({ color: m.color, map: m.map, transparent: m.transparent,
+        opacity: m.opacity, side: m.side, depthWrite: m.depthWrite, blending: m.blending });
+      m.dispose(); return b;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(chapar) : chapar(o.material);
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (m && !m.userData.outlineParameters) m.userData.outlineParameters = { visible: false };
+    }
+    o.userData.semContorno = true;
+  });
+}
 
 const scene = new THREE.Scene();
 
@@ -553,6 +811,11 @@ window.applyArenaTheme = function(themeName) {
   if (!theme) return;
   
   currentTheme = themeName;
+  if (ESTILO_CARTUM && CARTUM_PALETAS[themeName]) {   // estilo cartum: paleta chapada no lugar do degradê
+    aplicarPaletaCartum(themeName);
+    addNotification(`🎨 Arena: ${CARTUM_PALETAS[themeName].nome}`, 'power');
+    return;
+  }
   
   // Update sky
   const skyCanvas = document.createElement('canvas');
@@ -622,8 +885,12 @@ sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 60;
 scene.add(sun);
 
-scene.add(new THREE.AmbientLight(0x8899bb, 0.8));
-scene.add(new THREE.HemisphereLight(0x88bbff, 0xaa8866, 1.0));
+const luzAmbiente = new THREE.AmbientLight(0x8899bb, 0.8);
+const luzCeu = new THREE.HemisphereLight(0x88bbff, 0xaa8866, 1.0);
+scene.add(luzAmbiente, luzCeu);
+if (ESTILO_CARTUM) { // sem tone mapping a luz antiga estoura: reduz para manter a cor da textura
+  sun.intensity = 1.7; luzAmbiente.intensity = 0.55; luzCeu.intensity = 0.7;
+}
 
 // Sky gradient
 // ===== SKY UPGRADE - Arena floating in sky =====
@@ -841,6 +1108,22 @@ function ensureAudio() {
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
+
+// O navegador bloqueia som até o primeiro clique/tecla. No primeiro gesto: libera os efeitos e a voz.
+function liberarSom() {
+  try { ensureAudio(); } catch (e) { /* sem Web Audio */ }
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* sem voz do navegador */ }
+  const aviso = document.getElementById('somAviso');
+  if (aviso) aviso.style.display = 'none';
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.removeEventListener(ev, liberarSom, true));
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, liberarSom, true));
+// Mostra o aviso só se o navegador ainda não recebeu nenhum clique nesta página
+setTimeout(() => {
+  const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : false;
+  const aviso = document.getElementById('somAviso');
+  if (aviso && !ativo) aviso.style.display = 'block';
+}, 1500);
 
 // Master volume
 const SOUND_VOLUME = 0.35;
@@ -1172,7 +1455,9 @@ async function loadAssets() {
     arenaMesh.traverse(child => {
       if (child.isMesh) { child.receiveShadow = true; child.castShadow = true; }
     });
+    cartunizar(arenaMesh, CARTUM.espArena, CARTUM.corPiso);
     scene.add(arenaMesh);
+    if (ESTILO_CARTUM) aplicarPaletaCartum();
     updateProgress('Arena loaded');
     console.log('Arena GLB loaded OK');
   } catch (e) {
@@ -1183,15 +1468,17 @@ async function loadAssets() {
     arenaMesh = new THREE.Mesh(fallbackGeo, fallbackMat);
     arenaMesh.receiveShadow = true;
     arenaMesh.position.y = -0.25;
+    cartunizar(arenaMesh, CARTUM.espArena, CARTUM.corPiso);
     scene.add(arenaMesh);
+    if (ESTILO_CARTUM) aplicarPaletaCartum();
     loaded++;
   }
 
   // Pre-load Meshy characters (verify they exist + warm browser cache)
   for (const mc of MESHY_CHARACTERS) {
     try {
-      const gltf = await loader.loadAsync(mc.path);
-      meshyTemplates[mc.id] = { path: mc.path, preloaded: true, animMap: mc.animMap, animDurations: mc.animDurations || {}, yawOffset: mc.yawOffset || 0, ...medirSoco(gltf, mc) };
+      const gltf = await carregarPersonagem(mc);
+      meshyTemplates[mc.id] = { path: mc.path, build: mc.build, nome: mc.nome, preloaded: true, animMap: mc.animMap, animDurations: mc.animDurations || {}, yawOffset: mc.yawOffset || 0, ...medirSoco(gltf, mc) };
       console.log(`Soco ${mc.id}: alcance ${meshyTemplates[mc.id].punchReach.toFixed(2)} m, pico em ${meshyTemplates[mc.id].punchPeakSec.toFixed(2)} s`);
       updateProgress(`${mc.id} (${gltf.animations.length} anims: ${gltf.animations.map(a => a.name).join(', ')})`);
       console.log(`Meshy ${mc.id} preloaded OK — ${gltf.animations.length} animations`);
@@ -1648,7 +1935,7 @@ function updateRoundState(dt) {
       document.getElementById('roundTimer').textContent = Math.ceil(Math.max(0, roundTimer));
 
       // Auto-ganti tema setiap 3 round
-      if (roundNumber % 3 === 0 && roundTimer <= 0) {
+      if ((ESTILO_CARTUM || roundNumber % 3 === 0) && roundTimer <= 0) { // no cartum troca a paleta a cada round
         const themes = Object.keys(ARENA_THEMES);
         const currentIndex = themes.indexOf(currentTheme);
         const nextTheme = themes[(currentIndex + 1) % themes.length];
@@ -1707,6 +1994,7 @@ function showBanner(title, sub) {
   const el = document.getElementById('roundBanner');
   document.getElementById('bannerTitle').textContent = title;
   document.getElementById('bannerSub').textContent = sub;
+  if (ESTILO_CARTUM) { el.classList.remove('show'); void el.offsetWidth; } // reinicia a entrada da palavra
   el.classList.add('show');
 }
 function hideBanner() {
@@ -1740,6 +2028,13 @@ function golpeAtualiza(p) {
 }
 window.golpeTabela = () => console.table(window.golpeLog);
 
+// Sorteio do personagem no elenco novo (FNV-1a de 32 bits): o hashCode abaixo perde precisão
+// em nomes longos e mandava quase todo mundo para o mesmo personagem.
+function hashSorteio(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
 function hashCode(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
@@ -1786,13 +2081,13 @@ async function createPlayer(viewer) {
     const forceChar = viewer._forceChar;
     const useGLB = true; // 100% GLB // 30% GLB, 70% fallback humanoid // 50% chance pakai GLB, 50% pakai fallback
     const meshyId = forceChar && meshyTemplates[forceChar] ? forceChar
-      : (useGLB && meshyIds.length > 0) ? meshyIds[hash % meshyIds.length] : null;
+      : (useGLB && meshyIds.length > 0) ? meshyIds[(ELENCO_NOVO ? hashSorteio(viewer.uniqueId) : hash) % meshyIds.length] : null;
 
     if (meshyId && meshyTemplates[meshyId]) {
     // Load fresh GLB per player — browser caches the file, each gets own skeleton + bindings
     pendingPlayers.add(viewer.uniqueId);
     try {
-      const gltf = await loader.loadAsync(meshyTemplates[meshyId].path);
+      const gltf = await carregarPersonagem(meshyTemplates[meshyId]);
       model = gltf.scene;
       model.scale.setScalar(CHAR_SCALE);
       isMeshy = true;
@@ -1916,6 +2211,7 @@ async function createPlayer(viewer) {
   const z = Math.sin(angle) * dist;
 
   model.position.set(x, 0.25, z);
+  cartunizar(model);
   scene.add(model);
 
   const player = {
@@ -1946,6 +2242,7 @@ async function createPlayer(viewer) {
   updatePlayerCount();
   addNotification(`<strong>${player.nickname}</strong> entrou na arena!`);
   setupFocusButtons(); // Refresh focus panel
+  setTimeout(() => iniciarDestaque(player), 500); // entrou alguém: a câmera fecha nele e em quem está perto
   return player;
 }
 
@@ -2159,15 +2456,132 @@ function medirSoco(gltf, mc) {
 // Começa o soco: a animação pula a preparação longa e o empurrão fica agendado para o pico do soco
 function iniciarSoco(p, target, opts) {
   const tpl = meshyTemplates[p._meshyId] || {};
-  const peak = tpl.punchPeakSec ?? 0.3;
+  // Com ritmo de like, os golpes alternam soco e chute (só no elenco novo, que tem chute próprio)
+  const f = fatorRitmo(p);
+  const chute = f > 1 && !!tpl.build && !!(p.animations && p.animations.kick) && (p._alternaGolpe = !p._alternaGolpe);
+  const nome = chute ? 'kick' : 'punch';
+  const peak = chute ? 0.3 : (tpl.punchPeakSec ?? 0.3);
   const offset = Math.max(0, peak - PUNCH_WINDUP_MAX);
-  setPlayerAnim(p, 'punch', 1);
-  const act = p.animations && p.animations.punch;
+  setPlayerAnim(p, nome, 1);
+  const act = p.animations && p.animations[nome];
   if (act) act.time = offset;
-  p.punchTimer = Math.max(0.3, getAnimDuration(p, 'punch') - offset);
+  p.punchTimer = Math.max(0.3, getAnimDuration(p, nome) - offset);
   p._socoPendente = { target, quando: performance.now() + (peak - offset) * 1000, ...opts };
+  // Ritmo do like: o soco inteiro (animação, pico e espera) anda mais rápido
+  if (f > 1) {
+    if (p.onGround) { p.vy = 3.6; p.onGround = false; }   // pulinho a cada golpe acelerado
+    if (act) act.setEffectiveTimeScale(f);
+    p.punchTimer /= f;
+    p._socoPendente.quando = performance.now() + (peak - offset) * 1000 / f;
+  }
+  p._golpes = (p._golpes || 0) + 1;
   golpeInicio(p, target);
 }
+
+// ===== LIKE = MAIS GOLPES (só no lutador de quem curtiu) =====
+// Cada like soma um nível de ritmo por alguns segundos: o lutador soca mais vezes, com a mesma força.
+const LIKE_RITMO = { porNivel: 0.5, maxNiveis: 4, dura: 6 };   // +50% por like, até 3x, por 6 s
+// Destaque: a câmera fecha numa dupla ou grupo, saem corações e o ritmo deles sobe de verdade.
+const DESTAQUE = { dura: 4.5, intervalo: 30, folga: 8, raio: 3.2, maxGrupo: 4 };
+const destaque = { t: 0, grupo: [], proximo: DESTAQUE.intervalo, ultimo: -1e9, total: 0 };
+const likeFx = []; // sprites vivos: { sp, vida, dur, vy, balanco, fase, x0 }
+
+function fatorRitmo(p) { return p.ritmoT > 0 ? 1 + LIKE_RITMO.porNivel * p.ritmoNiveis : 1; }
+
+function texturaLike(larg, alt, desenha) {
+  const c = document.createElement('canvas'); c.width = larg; c.height = alt;
+  desenha(c.getContext('2d'), larg, alt);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const texCoracao = texturaLike(128, 128, (g) => {
+  g.translate(64, 70); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, 38);
+  g.bezierCurveTo(-58, -4, -34, -52, 0, -22); g.bezierCurveTo(34, -52, 58, -4, 0, 38); g.closePath();
+  g.lineWidth = 10; g.strokeStyle = '#140a26'; g.stroke(); g.fillStyle = '#ff3b6b'; g.fill();
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(-18, -18, 8, 5, -0.6, 0, 7); g.fill();
+});
+const texRitmo = {}; // um letreiro por nível: "GOLPES x1,5" ... "GOLPES x3"
+function texturaRitmo(nivel) {
+  if (!texRitmo[nivel]) {
+    const txt = `GOLPES x${(1 + LIKE_RITMO.porNivel * nivel).toLocaleString('pt-BR')}`;
+    texRitmo[nivel] = texturaLike(512, 128, (g, w, h) => {
+      g.font = '84px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#140a26'; g.strokeText(txt, w / 2, h / 2);
+      g.fillStyle = '#ffd23f'; g.fillText(txt, w / 2, h / 2);
+    });
+  }
+  return texRitmo[nivel];
+}
+function spriteLike(tex, x, y, z, sx, sy, dur, vy, balanco = 0) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.position.set(x, y, z); sp.scale.set(sx, sy, 1); sp.renderOrder = 998; scene.add(sp);
+  const fx = { sp, vida: 0, dur, vy, balanco, fase: Math.random() * 6.28, x0: x, sx, sy };
+  likeFx.push(fx); return fx;
+}
+// Corações que sobem do lutador, como os da tela de likes
+function coracoesDoLike(p, quantos = 5) {
+  for (let i = 0; i < quantos; i++) {
+    const tam = 0.34 + Math.random() * 0.22;
+    setTimeout(() => { if (p.alive && p.model) spriteLike(texCoracao,
+      p.x + (Math.random() - 0.5) * 0.7, p.y + 1.1 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 0.7,
+      tam, tam, 1.3 + Math.random() * 0.5, 1.3 + Math.random() * 0.7, 0.25); }, i * 90);
+  }
+}
+// Um like (real ou do destaque): sobe um nível de ritmo e mostra o efeito
+function darRitmo(p, comCoracoes = true) {
+  p.ritmoNiveis = p.ritmoT > 0 ? Math.min(LIKE_RITMO.maxNiveis, p.ritmoNiveis + 1) : 1;
+  p.ritmoT = LIKE_RITMO.dura;
+  p.autoPunchTimer = Math.min(p.autoPunchTimer, 0.15);   // o primeiro golpe extra sai na hora
+  const jaTem = p._letreiro && p._letreiro.vida < p._letreiro.dur;
+  if (jaTem) p._letreiro.vida = p._letreiro.dur;            // um letreiro por lutador: o novo troca o antigo
+  if (comCoracoes) coracoesDoLike(p, jaTem ? 2 : 5);
+  p._letreiro = spriteLike(texturaRitmo(p.ritmoNiveis), p.x, p.y + 1.9, p.z, 1.7, 0.425, 1.6, 0.4);
+  p._estica = Math.max(p._estica || 0, 0.6);
+}
+// Fecha a câmera numa dupla ou grupo e dá um like para cada um. "centro" é quem acabou de entrar (ou sorteado).
+function iniciarDestaque(centro) {
+  if (roundState !== 'ACTIVE' || destaque.t > 0) return false;
+  const agora = performance.now() / 1000;
+  if (agora - destaque.ultimo < DESTAQUE.folga) return false;
+  const vivos = [...players.values()].filter(p => p.alive && p.model);
+  if (vivos.length < 2) return false;
+  const a = (centro && centro.alive) ? centro : vivos[Math.floor(Math.random() * vivos.length)];
+  const perto = vivos.filter(o => o !== a).map(o => ({ o, d: Math.hypot(o.x - a.x, o.z - a.z) })).sort((m, n) => m.d - n.d);
+  const tamanho = 2 + Math.floor(Math.random() * (DESTAQUE.maxGrupo - 1));          // 2 a 4 lutadores
+  const grupo = [a, perto[0].o, ...perto.slice(1, tamanho - 1).filter(v => v.d < DESTAQUE.raio).map(v => v.o)];
+  destaque.grupo = grupo; destaque.t = DESTAQUE.dura; destaque.ultimo = agora; destaque.total++;
+  grupo.forEach((p, i) => setTimeout(() => { if (p.alive && roundState === 'ACTIVE') darRitmo(p, false); }, 900 + i * 400)); // sem corações: ninguém curtiu de verdade
+  return true;
+}
+const PLACA_DIST = 9, _placaPos = new THREE.Vector3();
+function atualizarLikes(dt) {
+  players.forEach(p => { if (p.ritmoT > 0) p.ritmoT -= dt; });
+  // Plaquinha de nome: de perto ela encolhe, para ocupar na tela o mesmo que ocupa a PLACA_DIST metros
+  players.forEach(p => {
+    if (!p.nameSprite || !p.model) return;
+    const d = camera.position.distanceTo(p.nameSprite.getWorldPosition(_placaPos));
+    const k = Math.min(1, Math.max(0.25, d / PLACA_DIST));
+    p.nameSprite.scale.set(2.2 * k, 0.55 * k, 1);
+  });
+  for (let i = likeFx.length - 1; i >= 0; i--) {
+    const f = likeFx[i]; f.vida += dt; const k = f.vida / f.dur;
+    if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); likeFx.splice(i, 1); continue; }
+    const entra = Math.min(1, k / 0.15);
+    f.sp.scale.set(f.sx * entra, f.sy * entra, 1);
+    f.sp.position.y += f.vy * dt;
+    if (f.balanco) f.sp.position.x = f.x0 + Math.sin(f.fase + f.vida * 5) * f.balanco;
+    f.sp.material.opacity = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
+  }
+  if (destaque.t > 0) { destaque.t -= dt; if (!destaque.grupo.some(p => p.alive)) destaque.t = 0; }
+  if (roundState === 'ACTIVE') {
+    destaque.proximo -= dt;
+    if (destaque.proximo <= 0 && iniciarDestaque()) destaque.proximo = DESTAQUE.intervalo;
+  }
+}
+window.likeEstado = () => ({ destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname) },
+  ritmo: [...players.values()].filter(p => p.ritmoT > 0).map(p => ({ nick: p.nickname, fator: fatorRitmo(p), resta: +p.ritmoT.toFixed(1) })), fx: likeFx.length,
+  golpes: [...players.values()].filter(p => p.alive).map(p => ({ id: p.uniqueId, golpes: p._golpes || 0, anim: p.currentAnim, y: +p.y.toFixed(2) })) });
+window.iniciarDestaque = iniciarDestaque;
 // No pico do soco: se o alvo ainda está ao alcance, empurra. Se fugiu, o soco erra.
 function resolverSoco(p) {
   const s = p._socoPendente;
@@ -2189,6 +2603,7 @@ function resolverSoco(p) {
   }
   if (t.shieldHits > 0) { t.shieldHits--; t.vx *= 0.3; t.vz *= 0.3; }
   if (s.forte) spawnPushParticles(t.x, 1, t.z);
+  cartumImpacto(p, t, nx, nz, !!s.forte);
   SFX.punch();
 }
 const DODGE_FORCE = 4.0;      // Dodge sidestep force
@@ -2281,7 +2696,7 @@ function updatePhysics(dt) {
     if (roundState === 'ACTIVE' && p.onGround && p.punchTimer <= 0 && p.hitTimer <= 0) {
       p.autoPunchTimer -= dt;
       if (p.autoPunchTimer <= 0) {
-        p.autoPunchTimer = AUTO_PUNCH_INTERVAL + Math.random() * 0.5; // slight randomness
+        p.autoPunchTimer = (AUTO_PUNCH_INTERVAL + Math.random() * 0.5) / fatorRitmo(p); // like = intervalo menor
         const { target, dist } = findNearestAlive(p);
         if (target && dist < autoPunchRange(p)) {
           const dx = target.x - p.x, dz = target.z - p.z;
@@ -2458,35 +2873,9 @@ async function handleLike(data) {
   p.lastActive = Date.now();
   p.score += count;
   
-  // Heart burst effect untuk like
-  spawnHeartBurst(p.x, 0, p.z);
-
-  // Find nearest opponent and PUNCH them
-  const { target, dist } = findNearestAlive(p);
-  if (target && dist < likePunchRange(p)) {
-    // In range — punch the opponent! O empurrão e a reação do alvo saem no pico do soco.
-    const dx = target.x - p.x, dz = target.z - p.z;
-    const nx = dx / dist, nz = dz / dist;
-    const force = BASE_PUSH * p.pushPower * (p.speedBoost > 0 ? 1.5 : 1) * count;
-    p.aimAngle = Math.atan2(dx, dz);
-    // Dá um passo até o alcance do braço
-    if (dist > engageDist(p)) { const passo = Math.min(3.0, (dist - engageDist(p)) * 6); p.vx += nx * passo; p.vz += nz * passo; }
-    if (p.punchTimer <= 0) iniciarSoco(p, target, { force, forte: true });
-    else p._socoPendente = { target, quando: performance.now() + 150, force, forte: true };
-    addNotification(`<strong>${p.nickname}</strong> trombou em <strong>${target.nickname}</strong>!`);
-  } else {
-    // No one in range — lunge forward
-    const force = BASE_PUSH * 0.5 * count;
-    p.vx += Math.sin(p.aimAngle) * force;
-    p.vz += Math.cos(p.aimAngle) * force;
-    spawnPushParticles(p.x + Math.sin(p.aimAngle) * 0.8, 1, p.z + Math.cos(p.aimAngle) * 0.8);
-  }
-
-  // Punch animation on attacker (soco no vazio; o soco com alvo já começou em iniciarSoco)
-  if (p.punchTimer <= 0) {
-    setPlayerAnim(p, 'punch', 1);
-    p.punchTimer = getAnimDuration(p, 'punch');
-  }
+  // O like só mexe no lutador de quem curtiu: ele passa a dar mais golpes por alguns segundos.
+  darRitmo(p);
+  addNotification(`❤️ <strong>${p.nickname}</strong>: golpes x${fatorRitmo(p).toLocaleString('pt-BR')}`);
 }
 
 async function handleChat(data) {
@@ -2506,10 +2895,10 @@ async function handleChat(data) {
     }
     p = await createPlayer(data);
     if (p) {
-      const charLabel = p._meshyId ? ` as ${p._meshyId}` : '';
+      const charLabel = p._meshyId ? ` como ${nomeDoPersonagem(p._meshyId)}` : '';
       SFX.join();
       addNotification(`<strong>${p.nickname}</strong> entrou${charLabel}! 🎮`, 'power');
-      queueVoiceEvent('battle_ring_join', { nickname: p.nickname, character: p._meshyId || null }, 1);
+      queueVoiceEvent('battle_ring_join', { nickname: p.nickname, character: p._meshyId ? nomeDoPersonagem(p._meshyId) : null }, 1);
     }
     if (!p) return;
   }
@@ -2525,29 +2914,25 @@ async function handleChat(data) {
 
   if (!p.alive || roundState !== 'ACTIVE') return;
 
-  // DODGE — sidestep perpendicular to aim direction
-  let dodgeAngle;
-  if (msg.includes('left') || msg.includes('kiri')) {
-    dodgeAngle = p.aimAngle - Math.PI / 2; // dodge left
-  } else if (msg.includes('right') || msg.includes('kanan')) {
-    dodgeAngle = p.aimAngle + Math.PI / 2; // dodge right
-  } else if (msg.includes('back') || msg.includes('belakang') || msg.includes('lari')) {
-    dodgeAngle = p.aimAngle + Math.PI; // dodge backward (retreat)
-  } else {
-    // Random sidestep left or right
-    dodgeAngle = p.aimAngle + (Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2);
+  // Comentar "fast", como curtir, aumenta o ataque (mais golpes)
+  if (/\bfast\b/.test(msg)) {
+    darRitmo(p);
+    addNotification(`⚡ <strong>${p.nickname}</strong>: golpes x${fatorRitmo(p).toLocaleString('pt-BR')}`);
+    return;
   }
-
-  p.vx += Math.sin(dodgeAngle) * DODGE_FORCE;
-  p.vz += Math.cos(dodgeAngle) * DODGE_FORCE;
-
-  // Dodge animation (priority 1 — can be overridden by gifts)
-  if (p.punchTimer <= 0 && p.hitTimer <= 0) {
-    setPlayerAnim(p, 'dodge', 1);
-    p.punchTimer = getAnimDuration(p, 'dodge');
+  // EMPURRÃO — qualquer outro comentário faz o lutador dar um empurrão forte no oponente mais próximo
+  const { target, dist } = findNearestAlive(p);
+  if (target && dist < likePunchRange(p)) {
+    const dx = target.x - p.x, dz = target.z - p.z;
+    const nx = dx / dist, nz = dz / dist;
+    const force = BASE_PUSH * p.pushPower * (p.speedBoost > 0 ? 1.5 : 1);
+    p.aimAngle = Math.atan2(dx, dz);
+    // Dá um passo até o alcance do braço
+    if (dist > engageDist(p)) { const passo = Math.min(3.0, (dist - engageDist(p)) * 6); p.vx += nx * passo; p.vz += nz * passo; }
+    if (p.punchTimer <= 0) iniciarSoco(p, target, { force, forte: true });
+    else p._socoPendente = { target, quando: performance.now() + 150, force, forte: true };
+    addNotification(`<strong>${p.nickname}</strong> empurrou ${target.nickname}!`);
   }
-  SFX.dodge();
-  addNotification(`<strong>${p.nickname}</strong> esquivou!`);
 }
 
 // ===== GIFT MAPPING =====
@@ -2912,11 +3297,17 @@ function showBanterBubble(player, text) {
 // ===== NOTIFICATIONS =====
 function addNotification(html, type = '') {
   const container = document.getElementById('notifications');
+  // Um aviso por nick: o evento novo de quem já está na tela troca o aviso antigo, em vez de empilhar.
+  // Avisos sem nick não se repetem com o mesmo texto.
+  const m = html.match(/<strong>(.*?)<\/strong>/);
+  const chave = m ? 'nick:' + m[1] : 'txt:' + html;
+  for (const antigo of [...container.children]) if (antigo.dataset.chave === chave) { clearTimeout(antigo._some); antigo.remove(); }
   const el = document.createElement('div');
   el.className = `notif ${type}`;
+  el.dataset.chave = chave;
   el.innerHTML = html;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  el._some = setTimeout(() => el.remove(), 4000);
   while (container.children.length > 6) container.removeChild(container.firstChild);
 }
 
@@ -3642,6 +4033,21 @@ function updateCamera(dt) {
     }
   }
 
+  // Destaque dos likes: fecha na dupla ou grupo por alguns segundos
+  if (destaque.t > 0 && autoCamEnabled && roundState === 'ACTIVE') {
+    const g = destaque.grupo.filter(p => p.alive);
+    if (g.length) {
+      let cx = 0, cz = 0, raio = 0;
+      for (const p of g) { cx += p.x; cz += p.z; } cx /= g.length; cz /= g.length;
+      for (const p of g) raio = Math.max(raio, Math.hypot(p.x - cx, p.z - cz));
+      cameraOrbitAngle += dt * 0.25;
+      const d = 5.4 + raio * 1.6;
+      camera.position.lerp(new THREE.Vector3(cx + Math.sin(cameraOrbitAngle) * d, 2.7 + raio * 0.4, cz + Math.cos(cameraOrbitAngle) * d), dt * 2.5);
+      orbitControls.target.lerp(new THREE.Vector3(cx, 1.7, cz), dt * 3);
+      return;
+    }
+  }
+
   // AFK Auto Camera — dengan variasi mode
   if (autoCamEnabled && !focusCamEnabled) {
     // Rotasi kamera selalu bergerak
@@ -3811,6 +4217,7 @@ function updateCamera(dt) {
 }
 
 function shakeCamera(duration = 0.3) {
+  if (ESTILO_CARTUM) { cartumCameraSoco(0.5 + duration); return; } // presentes e meteoros usam a câmera de impacto
   cameraShakeTimer = duration;
 }
 
@@ -4071,6 +4478,8 @@ function animate() {
   updatePhysics(dt);
   updateAnimations(dt);
   updateParticles(dt);
+  atualizarCartumFx(dt);
+  atualizarLikes(dt);
   updateCamera(dt);
   updateAutoPlay(dt);
   updateInviteTimer(dt);
@@ -4124,7 +4533,8 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (outlineFx) { desligarContornoDoResto(); cartumCameraAntes(); outlineFx.render(scene, camera); cartumCameraDepois(); }
+  else renderer.render(scene, camera);
 }
 
 // ===== TTS ANNOUNCER - Gaya Pembaca Acara Tinju =====
@@ -4538,7 +4948,6 @@ class BanterTTS {
       d('cta', `Quem ainda não seguiu, segue aí!`, `Assim você não perde nenhuma luta, ${n1}!`),
       d('cta', `${n2}! Compartilha essa live!`, `Vamos lá, ${n1}! Para bombar!`),
       d('cta', `Olha, chegou gente nova! Dá um oi!`, `Oi! Não esqueça de seguir!`),
-      d('cta', `${n2}! Deixa o seu like antes de assistir!`, `O like dá ânimo, ${n1}!`),
       d('cta', `${n2}! Comenta aí embaixo!`, `Vamos interagir, ${n1}! Não fica quieto!`),
       nr('cta', `Siga este perfil para assistir a lutas incríveis todos os dias! Não fique de fora!`),
 
@@ -4614,7 +5023,6 @@ class BanterTTS {
       nr('interativo', `Quem está assistindo, quem é o seu favorito? Conta aí no chat!`),
       nr('interativo', `Quem acabou de chegar, não esquece de seguir! É de graça!`),
       nr('interativo', `Vamos movimentar o chat! Quem quer ver um golpe novo?`),
-      nr('interativo', `Quem já segue, deixa o like! Assim a gente ganha mais ânimo!`),
       nr('interativo', `Quer ver uma luta ainda mais emocionante? Chama os amigos!`),
       nr('interativo', `Quem está assistindo comendo alguma coisa? Cuidado para não engasgar!`),
       nr('interativo', `Quem ainda não seguiu, segue agora! Depois não vai querer perder!`),
