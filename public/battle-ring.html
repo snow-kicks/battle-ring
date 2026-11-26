@@ -288,7 +288,7 @@
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
         </svg>
       </button>
-      <div id="connectPopup" onclick="event.stopPropagation()" style="display:none;position:fixed;top:50px;right:12px;z-index:99999;pointer-events:auto;;background:rgba(0,0,0,0.9);border:1px solid rgba(0,255,136,0.4);border-radius:12px;padding:16px;min-width:220px;backdrop-filter:blur(10px);">
+      <div id="connectPopup" onclick="event.stopPropagation()" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99999;pointer-events:auto;background:rgba(0,0,0,0.95);border:1px solid rgba(0,255,136,0.4);border-radius:12px;padding:16px;min-width:220px;backdrop-filter:blur(10px);">
         <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;">Conectar ao TikTok</div>
         <div style="display:flex;gap:8px;align-items:center;">
           <span style="color:#888;font-size:16px;">@</span>
@@ -413,6 +413,26 @@
     /* Hide debug panel on narrow screens (when game fills screen = TikTok) */
     @media (max-aspect-ratio: 10/16) { #debugPanel { display: none; } }
   </style>
+
+<script>
+// Atualização automática: a página confere /versao.txt a cada 4 s e recarrega sozinha quando o conteúdo muda.
+// Fica fora do script principal de propósito: mesmo que o jogo quebre, a página ainda se atualiza quando for consertado.
+// Para publicar uma mudança: gravar um valor novo em public/versao.txt (ex.: date +%s > public/versao.txt).
+(function () {
+  if (new URLSearchParams(location.search).get('recarga') === '0') return;
+  let atual = null;
+  async function conferir() {
+    try {
+      const r = await fetch('/versao.txt?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = (await r.text()).trim();
+      if (atual === null) { atual = v; return; }
+      if (v && v !== atual) location.reload();
+    } catch (e) { /* servidor fora do ar: tenta de novo na próxima */ }
+  }
+  conferir(); setInterval(conferir, 4000);
+})();
+</script>
 
 <script type="importmap">
 {
@@ -1119,10 +1139,20 @@ function liberarSom() {
 }
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, liberarSom, true));
 // Mostra o aviso só se o navegador ainda não recebeu nenhum clique nesta página
+// e só se o som estiver mesmo bloqueado (o navegador embutido do TikTok LIVE Studio costuma liberar sozinho).
+// O aviso some sozinho em 8 s, para nunca ficar preso na transmissão. Com ?aviso=0 no endereço ele nem aparece.
 setTimeout(() => {
+  if (new URLSearchParams(location.search).get('aviso') === '0') return;
   const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : false;
-  const aviso = document.getElementById('somAviso');
-  if (aviso && !ativo) aviso.style.display = 'block';
+  if (ativo) return;
+  try { ensureAudio(); } catch (e) { /* sem Web Audio */ }
+  setTimeout(() => {
+    const aviso = document.getElementById('somAviso');
+    if (!aviso || (audioCtx && audioCtx.state === 'running')) return;   // som já liberado: nada a avisar
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) return;
+    aviso.style.display = 'block';
+    setTimeout(() => { aviso.style.display = 'none'; }, 8000);
+  }, 400);
 }, 1500);
 
 // Master volume
@@ -2041,25 +2071,34 @@ function hashCode(str) {
   return Math.abs(hash);
 }
 
+// Ordem de saída com a arena cheia: bot, depois quem nunca interagiu (eliminado antes de vivo),
+// depois quem interagiu (eliminado antes de vivo). No empate, sai quem está parado há mais tempo.
+// Entrada passiva (só entrou na live) só pode ocupar o lugar de um bot.
+function escolherQuemSai(entradaPassiva) {
+  const nivel = p => p.uniqueId.startsWith('bot_') ? 0 : (p.passivo && p.score === 0 ? (p.alive ? 2 : 1) : (p.alive ? 4 : 3));
+  let sai = null;
+  players.forEach(p => {
+    if (!sai || nivel(p) < nivel(sai) || (nivel(p) === nivel(sai) && p.lastActive < sai.lastActive)) sai = p;
+  });
+  return (sai && entradaPassiva && nivel(sai) > 0) ? null : sai;
+}
+
 // Track pending async loads to prevent duplicates
 const pendingPlayers = new Set();
 
 async function createPlayer(viewer) {
   if (players.has(viewer.uniqueId)) {
     const existing = players.get(viewer.uniqueId);
-    existing.lastActive = Date.now();
+    if (!viewer._passivo) existing.lastActive = Date.now();
     return existing;
   }
   if (pendingPlayers.has(viewer.uniqueId)) return null;
 
+  // Arena cheia: quem interagiu (like, comentário, presente...) tem prioridade sobre quem só entrou na live.
   if (players.size >= MAX_PLAYERS) {
-    let worst = null;
-    players.forEach(p => {
-      if (!worst || (!p.alive && worst.alive) || (p.alive === worst.alive && p.score < worst.score)) {
-        worst = p;
-      }
-    });
-    if (worst) removePlayer(worst.uniqueId);
+    const sai = escolherQuemSai(!!viewer._passivo);
+    if (!sai) return null;                 // quem só entrou na live não tira ninguém: fica de fora
+    removePlayer(sai.uniqueId);
   }
 
   const hash = hashCode(viewer.uniqueId);
@@ -2231,7 +2270,7 @@ async function createPlayer(viewer) {
     punchTimer: 0, hitTimer: 0,
     animDurations: (meshyId && meshyTemplates[meshyId]) ? meshyTemplates[meshyId].animDurations : {},
     // Meta
-    color, score: 0, lastActive: Date.now(),
+    color, score: 0, lastActive: Date.now(), passivo: !!viewer._passivo,
     autoPunchTimer: Math.random() * AUTO_PUNCH_INTERVAL, // stagger so they don't all punch at once
   };
 
@@ -2545,7 +2584,10 @@ function iniciarDestaque(centro) {
   if (agora - destaque.ultimo < DESTAQUE.folga) return false;
   const vivos = [...players.values()].filter(p => p.alive && p.model);
   if (vivos.length < 2) return false;
-  const a = (centro && centro.alive) ? centro : vivos[Math.floor(Math.random() * vivos.length)];
+  // O centro do destaque é sempre um lutador real, em rodízio; só com bots na arena não há destaque.
+  const a = (centro && centro.alive && ehReal(centro)) ? centro : proximoRealNaCamera();
+  if (!a) return false;
+  a._naCamera = performance.now();
   const perto = vivos.filter(o => o !== a).map(o => ({ o, d: Math.hypot(o.x - a.x, o.z - a.z) })).sort((m, n) => m.d - n.d);
   const tamanho = 2 + Math.floor(Math.random() * (DESTAQUE.maxGrupo - 1));          // 2 a 4 lutadores
   const grupo = [a, perto[0].o, ...perto.slice(1, tamanho - 1).filter(v => v.d < DESTAQUE.raio).map(v => v.o)];
@@ -2578,7 +2620,7 @@ function atualizarLikes(dt) {
     if (destaque.proximo <= 0 && iniciarDestaque()) destaque.proximo = DESTAQUE.intervalo;
   }
 }
-window.likeEstado = () => ({ destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname) },
+window.likeEstado = () => ({ camAteReal: (() => { let m = null; players.forEach(p => { if (p.alive && ehReal(p)) { const d = Math.hypot(camera.position.x - p.x, camera.position.y - 1, camera.position.z - p.z); if (m === null || d < m) m = d; } }); return m === null ? null : +m.toFixed(1); })(), destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname), centroId: destaque.grupo[0] ? destaque.grupo[0].uniqueId : null },
   ritmo: [...players.values()].filter(p => p.ritmoT > 0).map(p => ({ nick: p.nickname, fator: fatorRitmo(p), resta: +p.ritmoT.toFixed(1) })), fx: likeFx.length,
   golpes: [...players.values()].filter(p => p.alive).map(p => ({ id: p.uniqueId, golpes: p._golpes || 0, anim: p.currentAnim, y: +p.y.toFixed(2) })) });
 window.iniciarDestaque = iniciarDestaque;
@@ -3977,10 +4019,25 @@ const CAMERA_MODES = [
 let cameraModeIndex = 0;
 let cameraAngleSpeed = 0.15; // Kecepatan rotasi kamera
 
+// Lutador real = alguém da live (não bot). A câmera reveza: escolhe sempre o real vivo que está há mais tempo sem aparecer.
+const ehReal = p => !p.uniqueId.startsWith('bot_');
+function proximoRealNaCamera() {
+  let vez = null;
+  players.forEach(p => { if (p.alive && p.model && ehReal(p) && (!vez || (p._naCamera || 0) < (vez._naCamera || 0))) vez = p; });
+  if (vez) vez._naCamera = performance.now();
+  return vez;
+}
 function findClosestFight() {
   // Find the two closest alive players — that's where the action is
   const alive = cachedAlivePlayers;
   if (alive.length < 2) return { x: 0, z: 0 };
+  // Havendo lutadores reais, a câmera reveza entre eles: mostra o da vez e o oponente mais perto dele.
+  const real = proximoRealNaCamera();
+  if (real) {
+    let perto = null, dMin = Infinity;
+    for (const o of alive) { if (o === real) continue; const d = Math.hypot(o.x - real.x, o.z - real.z); if (d < dMin) { dMin = d; perto = o; } }
+    if (perto) return { x: (real.x + perto.x) / 2, z: (real.z + perto.z) / 2 };
+  }
   let minDist = Infinity, bestA = null, bestB = null;
   for (let i = 0; i < alive.length; i++) {
     for (let j = i + 1; j < alive.length; j++) {
@@ -4110,7 +4167,7 @@ function updateCamera(dt) {
           if (alive.length > 0) {
             // Pilih target tetap, jangan random tiap frame
             if (!window._followTarget || !window._followTarget.alive || Math.random() < 0.005) {
-              window._followTarget = alive[Math.floor(Math.random() * alive.length)];
+              window._followTarget = proximoRealNaCamera() || alive[Math.floor(Math.random() * alive.length)];
             }
             const target = window._followTarget;
             camDist = Math.max(7, arenaRadius * 0.8);  // Lebih jauh (dari 5 → 7+)
@@ -4201,6 +4258,19 @@ function updateCamera(dt) {
           lookTarget = new THREE.Vector3(0, 0.5, 0);
       }
       
+      // Poucos usuários no meio de bots: a câmera fica sempre perto de um usuário real (o da vez, em rodízio),
+      // em vez dos planos abertos da arena, que mostrariam principalmente bots.
+      {
+        const vivosCam = cachedAlivePlayers;
+        const reaisCam = vivosCam.filter(ehReal).length;
+        if (reaisCam > 0 && reaisCam < vivosCam.length) {
+          const plano = [[6.5, 3.6], [5.2, 2.7], [8, 5]][cameraModeIndex % 3];
+          targetX = autoCamTarget.x + Math.sin(cameraOrbitAngle) * plano[0];
+          targetZ = autoCamTarget.z + Math.cos(cameraOrbitAngle) * plano[0];
+          camHeight = plano[1];
+          lookTarget = new THREE.Vector3(autoCamTarget.x, 1.1, autoCamTarget.z);
+        }
+      }
       camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), dt * 1.5);
       orbitControls.target.lerp(lookTarget, dt * 1.5);
     } else {
@@ -4400,9 +4470,12 @@ function connectSocket() {
     });
 
     socket.on('viewer-join', async (data) => {
-      // Viewer masuk live — tapi JANGAN auto-join sebagai pemain
-      // Viewer hanya jadi pemain saat interaksi (like, gift, comment, dll)
-      // Track untuk voice greeting saja
+      // AUTO JOIN por padrão: quem entra na live já vira lutador.
+      // É entrada passiva: com a arena cheia só ocupa lugar de bot, nunca tira quem interagiu.
+      if (data && data.uniqueId && !players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
+        const p = await createPlayer({ ...data, _passivo: true });
+        if (p) SFX.join();
+      }
       handleViewerJoin(data);
     });
 
@@ -4430,7 +4503,7 @@ function connectSocket() {
       const toJoin = viewers.slice(0, Math.max(3, 5 - existingPlayers));
       for (const viewer of toJoin) {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-          const p = await createPlayer(viewer);
+          const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
             addNotification(`${viewer.nickname} entrou na arena!`, '');
           }
@@ -4445,7 +4518,7 @@ function connectSocket() {
       
       for (const viewer of viewers) {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-          const p = await createPlayer(viewer);
+          const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
             addNotification(`${viewer.nickname} entrou na arena!`, '');
           }
@@ -4514,24 +4587,10 @@ function animate() {
     leaderboardTimer = 1;
   }
 
-  // Inactive player cleanup — remove players with no activity for 60s
-  // Only during WAITING or INTERMISSION (don't remove mid-round)
-  inactiveCheckTimer -= dt;
-  if (inactiveCheckTimer <= 0) {
-    inactiveCheckTimer = 10; // check every 10 seconds
-    if (roundState === 'WAITING' || roundState === 'INTERMISSION') {
-      const now = Date.now();
-      const INACTIVE_MS = 60000; // 60 seconds
-      const toRemove = [];
-      players.forEach(p => {
-        if (now - p.lastActive > INACTIVE_MS) toRemove.push(p);
-      });
-      toRemove.forEach(p => {
-        addNotification(`<strong>${p.nickname}</strong> saiu (inativo)`, '');
-        removePlayer(p.uniqueId);
-      });
-    }
-  }
+  // Sem expulsão por tempo parado: quem entrou na live continua lutando rodada após rodada.
+  // (Antes, 60 s sem interagir tirava o lutador no intervalo, e como a rodada dura 90 s, quem só assistia
+  // sumia depois da primeira luta.) Quem está parado só perde a vaga com a arena cheia, e depois dos bots:
+  // ver escolherQuemSai().
 
   if (outlineFx) { desligarContornoDoResto(); cartumCameraAntes(); outlineFx.render(scene, camera); cartumCameraDepois(); }
   else renderer.render(scene, camera);
@@ -5229,7 +5288,9 @@ document.getElementById('connectBtn').addEventListener('click', (e) => {
 
 window.toggleConnectPopup = function() {
   connectPopupOpen = !connectPopupOpen;
-  document.getElementById('connectPopup').style.display = connectPopupOpen ? 'block' : 'none';
+  const caixa = document.getElementById('connectPopup');
+  if (caixa.parentNode !== document.body) document.body.appendChild(caixa); // fora da barra do topo, para ficar por cima de tudo
+  caixa.style.display = connectPopupOpen ? 'block' : 'none';
   if (connectPopupOpen) {
     document.getElementById('connectUsername').focus();
   }
@@ -5287,7 +5348,7 @@ window.connectFromGame = async function() {
       });
       socket.on('viewer-join', async (data) => {
         if (!players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
-          const p = await createPlayer(data);
+          const p = await createPlayer({ ...data, _passivo: true });
           if (p) {
             SFX.join();
           }
@@ -5320,7 +5381,7 @@ window.connectFromGame = async function() {
         const toJoin = viewers.slice(0, Math.max(3, 5 - existingPlayers));
         for (const viewer of toJoin) {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-            const p = await createPlayer(viewer);
+            const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
               addNotification(`${viewer.nickname} entrou na arena!`, '');
             }
@@ -5335,7 +5396,7 @@ window.connectFromGame = async function() {
         
         for (const viewer of viewers) {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-            const p = await createPlayer(viewer);
+            const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
               addNotification(`${viewer.nickname} entrou na arena!`, '');
             }

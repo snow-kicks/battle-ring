@@ -8,3 +8,10 @@ public/assets/characters/RICK/
 
 # Cache de áudio do narrador e contador de gasto (só local)
 voice-cache/
+
+# Gatilho de atualização automática da página (muda a cada publicação)
+public/versao.txt
+
+# Arquivos do macOS e configuração local de testes do Claude
+.DS_Store
+.claude/
