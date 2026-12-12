@@ -19,6 +19,10 @@
       background: #000;
     }
     #gameCanvas { display: block; width: 100%; height: 100%; }
+    /* HUD proporcional: os tamanhos em px foram pensados para um quadro de ~440 px de largura.
+       --hud (definido em resize()) amplia tudo junto quando o quadro é maior, como em 1080x1920. */
+    #topBar, #leaderboard, #notifications, #guidePanel, #voiceIndicator, #voiceSubtitle, #avisoIA { zoom: var(--hud, 1); }
+    #avisoIA { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,0.55); color: #fff; font: 600 11px/1.2 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; white-space: nowrap; }
 
     /* Loading screen */
     #loadingScreen {
@@ -82,7 +86,7 @@
     .round-pill {
       background: rgba(255,68,68,0.2); border: 1px solid rgba(255,68,68,0.4);
       border-radius: 16px; padding: 5px 14px;
-      font-size: 13px; color: #ff8800; font-weight: 700;
+      font-size: 13px; color: #ff8800; font-weight: 700; white-space: nowrap;
     }
     .timer-pill {
       background: rgba(0,0,0,0.7); border: 1px solid rgba(255,136,0,0.4);
@@ -95,10 +99,10 @@
 
     /* Leaderboard - top right under topBar */
     #leaderboard {
-      position: absolute; top: 44px; right: 8px; z-index: 100;
+      position: absolute; top: 60px; right: 8px; z-index: 100;
       background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
       border-radius: 12px; padding: 6px 8px; border: 1px solid rgba(255,68,68,0.2);
-      width: 140px; max-height: 35%; overflow-y: auto; pointer-events: none;
+      width: 150px; overflow: hidden; pointer-events: none;
     }
     #leaderboard::-webkit-scrollbar { width: 0; }
     .lb-title {
@@ -134,9 +138,10 @@
 
     /* Notifications — left side */
     #notifications {
-      position: absolute; bottom: 200px; left: 8px; z-index: 100;
+      /* logo abaixo do painel de dicas, no canto: antes ficava no meio da tela, em cima dos lutadores */
+      position: absolute; top: 172px; left: 8px; z-index: 100;
       display: flex; flex-direction: column; gap: 3px;
-      pointer-events: none; max-width: 65%;
+      pointer-events: none; max-width: 50%;
     }
     .notif {
       padding: 5px 12px; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
@@ -154,7 +159,7 @@
 
     /* Guide panel — top left under fighter counter */
     #guidePanel {
-      position: absolute; left: 8px; top: 44px;
+      position: absolute; left: 8px; top: 60px;
       z-index: 100; pointer-events: none;
       display: flex; flex-direction: column; gap: 3px; width: 180px;
     }
@@ -237,12 +242,12 @@
     /* Clarão de poder e aviso de presente (os estilos originais são inline, por isso o !important) */
     body.cartum #powerFlash { background: var(--amarelo); mix-blend-mode: screen; transition: opacity .06s; }
     body.cartum #powerFlash.show { opacity: .35; }
-    body.cartum #giftTier { font-family: var(--display); font-weight: 400 !important; font-size: 30px !important; letter-spacing: 3px !important;
+    body.cartum #giftTier { font-family: var(--display); font-weight: 400 !important; font-size: clamp(15px, 2.2vh, 44px) !important; letter-spacing: 3px !important;
       text-shadow: none !important; background: var(--tinta); display: inline-block; padding: 2px 14px 5px; border: 3px solid currentColor; rotate: -3deg; }
-    body.cartum #giftUser { font-family: var(--display); font-weight: 400 !important; font-size: clamp(40px, 9vh, 76px) !important; line-height: 1;
-      color: var(--creme) !important; text-shadow: 5px 7px 0 var(--tinta) !important; -webkit-text-stroke: 12px var(--tinta); paint-order: stroke fill;
+    body.cartum #giftUser { font-family: var(--display); font-weight: 400 !important; font-size: clamp(24px, 4.2vh, 84px) !important; line-height: 1;
+      color: var(--creme) !important; text-shadow: 3px 4px 0 var(--tinta) !important; -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill;
       rotate: 2deg; text-transform: uppercase; overflow-wrap: anywhere; }
-    body.cartum #giftOverlay { background: radial-gradient(ellipse at center, transparent 35%, rgba(20,10,38,.7) 100%) !important; }
+    body.cartum #giftOverlay { background: none !important; }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
@@ -254,7 +259,7 @@
     <!-- Loading Screen -->
     <div id="loadingScreen">
       <h1>BATTLE RING</h1>
-      <div class="subtitle">Empurre todo mundo para fora da arena!</div>
+      <div class="subtitle">Push everyone out of the arena!</div>
       <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
       <div id="loadingText">Carregando...</div>
     </div>
@@ -264,14 +269,14 @@
       <div class="top-pill live">
         <div class="live-dot"></div>
         <span id="playerCount">0</span>
-        <span class="label">jogadores</span>
+        <span class="label">players</span>
       </div>
       <div class="top-center">
         <div class="round-pill" id="roundInfo">AGUARDANDO</div>
         <div class="timer-pill" id="roundTimer">--</div>
       </div>
       <div class="top-pill">
-        <span class="label">vivos</span>
+        <span class="label">alive</span>
         <span id="aliveCount">0</span>
       </div>
       <button id="dashboardBtn" class="top-pill dashboard-btn" style="cursor:pointer;transition:all 0.2s;pointer-events:auto;z-index:9999;border:1px solid rgba(37,244,238,0.4);position:relative;padding:5px 8px;" title="Dashboard">
@@ -289,22 +294,24 @@
         </svg>
       </button>
       <div id="connectPopup" onclick="event.stopPropagation()" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99999;pointer-events:auto;background:rgba(0,0,0,0.95);border:1px solid rgba(0,255,136,0.4);border-radius:12px;padding:16px;min-width:220px;backdrop-filter:blur(10px);">
-        <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;">Conectar ao TikTok</div>
+        <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;">Connect to TikTok</div>
         <div style="display:flex;gap:8px;align-items:center;">
           <span style="color:#888;font-size:16px;">@</span>
           <input type="text" id="connectUsername" placeholder="username" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" style="flex:1;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:6px;padding:8px 10px;color:#fff;font-size:14px;outline:none;">
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;">
-          <button onclick="event.stopPropagation(); connectFromGame()" style="flex:1;background:rgba(0,255,136,0.2);border:1px solid rgba(0,255,136,0.4);border-radius:6px;padding:8px;color:#00ff88;font-size:13px;font-weight:600;cursor:pointer;">Conectar</button>
+          <button onclick="event.stopPropagation(); connectFromGame()" style="flex:1;background:rgba(0,255,136,0.2);border:1px solid rgba(0,255,136,0.4);border-radius:6px;padding:8px;color:#00ff88;font-size:13px;font-weight:600;cursor:pointer;">Connect</button>
           <button onclick="event.stopPropagation(); toggleConnectPopup()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:6px;padding:8px 12px;color:#888;font-size:13px;cursor:pointer;">✕</button>
         </div>
         <div id="connectStatus" style="margin-top:8px;font-size:13px;color:#888;text-align:center;"></div>
       </div>
     </div>
 
+    <div id="avisoIA">This game contains AI-generated elements</div>
+
     <!-- Leaderboard -->
     <div id="leaderboard">
-      <div class="lb-title">Vitórias / Pontos</div>
+      <div class="lb-title">Wins / Points</div>
       <div id="lbRows"></div>
     </div>
 
@@ -321,26 +328,26 @@
     <div id="guidePanel">
       <div class="guide-item" style="border-color: rgba(68,255,68,0.4); background: rgba(68,255,68,0.15);">
         <div class="guide-icon">🎮</div>
-        <div><div class="guide-label" style="color:#44ff44;">AUTO JOIN</div><div class="guide-desc">entrou na live = joga!</div></div>
+        <div><div class="guide-label" style="color:#44ff44;">AUTO JOIN</div><div class="guide-desc">joined the live = you play!</div></div>
       </div>
       <div class="guide-item">
         <div class="guide-icon">💬</div>
-        <div><div class="guide-label">COMENTA</div><div class="guide-desc">Empurrão!</div></div>
+        <div><div class="guide-label">COMMENT anything</div><div class="guide-desc">Push your opponent!</div></div>
       </div>
       <div class="guide-item">
         <div class="guide-icon">⚡</div>
-        <div><div class="guide-label">LIKE ou COMENTA "fast"</div><div class="guide-desc">Aumenta o ataque!</div></div>
+        <div><div class="guide-label">LIKE or COMMENT "fast"</div><div class="guide-desc">Boosts your attack!</div></div>
       </div>
     </div>
 
     <!-- Voice Commentary Indicator -->
     <div id="voiceIndicator" style="display:none; position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.7); border:1px solid #ec4899; border-radius:20px; padding:6px 14px; font-size:12px; color:#ec4899; pointer-events:none; white-space:nowrap;">
       <span id="voiceSpeakerIcon" style="margin-right:4px;">🎙️</span>
-      <span id="voiceStatusText">Narrador pronto</span>
+      <span id="voiceStatusText">Narrator ready</span>
     </div>
 
     <!-- Voice Commentary Text (shows what AI is saying) -->
-    <div id="somAviso" style="display:none; position:absolute; top:70%; left:50%; transform:translate(-50%,-50%); z-index:60; background:rgba(0,0,0,0.85); border:2px solid #ffcc00; border-radius:14px; padding:14px 22px; font-size:18px; font-weight:700; color:#ffcc00; text-align:center; cursor:pointer;">🔇 Clique na tela para ligar o som</div>
+    <div id="somAviso" style="display:none; position:absolute; top:70%; left:50%; transform:translate(-50%,-50%); z-index:60; background:rgba(0,0,0,0.85); border:2px solid #ffcc00; border-radius:14px; padding:14px 22px; font-size:18px; font-weight:700; color:#ffcc00; text-align:center; cursor:pointer;">🔇 Tap the screen to turn the sound on</div>
     <div id="voiceSubtitle" style="display:none; position:absolute; bottom:44px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.85); border-radius:12px; padding:8px 16px; font-size:13px; color:#fff; max-width:80%; text-align:center; pointer-events:none; line-height:1.4;"></div>
 
     <!-- Power Flash -->
@@ -353,27 +360,24 @@
     <div id="statusBox"></div>
     <div class="debug-title" style="margin-top:8px;">SPAWN</div>
     <div id="spawnButtons"></div>
-    <div class="debug-title" style="margin-top:8px;">BOTS</div>
-    <button class="dbtn" onclick="spawnBots()" style="border-left:3px solid #44aaff;">+3 Bot</button>
-    <button class="dbtn" onclick="removeBots()" style="border-left:3px solid #ff4444;">Remover bots</button>
-    <div class="debug-title" style="margin-top:8px;">PRESENTES (TESTE)</div>
+    <div class="debug-title" style="margin-top:8px;">GIFTS (TEST)</div>
     <button class="dbtn" onclick="testGift('small')" style="border-left:3px solid #44ff44;">🌹 Small</button>
     <button class="dbtn" onclick="testGift('medium')" style="border-left:3px solid #ffaa00;">⚡ Medium</button>
     <button class="dbtn" onclick="testGift('big')" style="border-left:3px solid #ff4400;">🌪️ Big</button>
     <button class="dbtn" onclick="testGift('vip')" style="border-left:3px solid #ff00ff;">☄️ VIP</button>
     <div class="debug-title" style="margin-top:8px;">ARENA</div>
-    <button class="dbtn" onclick="applyArenaTheme('blue_sky')" style="border-left:3px solid #87CEEB;">☀️ Céu</button>
+    <button class="dbtn" onclick="applyArenaTheme('blue_sky')" style="border-left:3px solid #87CEEB;">☀️ Sky</button>
     <button class="dbtn" onclick="applyArenaTheme('sunset')" style="border-left:3px solid #ff6b35;">🌅 Sunset</button>
-    <button class="dbtn" onclick="applyArenaTheme('night')" style="border-left:3px solid #1a1a4e;">🌙 Noite</button>
-    <button class="dbtn" onclick="applyArenaTheme('forest')" style="border-left:3px solid #4a7c2e;">🌲 Floresta</button>
-    <button class="dbtn" onclick="applyArenaTheme('desert')" style="border-left:3px solid #ff8c42;">🏜️ Deserto</button>
+    <button class="dbtn" onclick="applyArenaTheme('night')" style="border-left:3px solid #1a1a4e;">🌙 Night</button>
+    <button class="dbtn" onclick="applyArenaTheme('forest')" style="border-left:3px solid #4a7c2e;">🌲 Forest</button>
+    <button class="dbtn" onclick="applyArenaTheme('desert')" style="border-left:3px solid #ff8c42;">🏜️ Desert</button>
     <div class="debug-title" style="margin-top:8px;">FOCUS</div>
     <div id="focusButtons"></div>
     <div id="animSection" style="display:none;">
       <div class="debug-title" style="margin-top:6px;">ANIMATIONS</div>
       <div id="animButtons"></div>
     </div>
-    <div class="debug-title" style="margin-top:8px;">AÇÕES</div>
+    <div class="debug-title" style="margin-top:8px;">ACTIONS</div>
     <button class="dbtn" onclick="window._debugAction('like')">Like (L)</button>
     <button class="dbtn" onclick="window._debugAction('gift')">Gift (B)</button>
     <button class="dbtn" onclick="window._debugAction('kill')">Kill (K)</button>
@@ -381,13 +385,13 @@
     <button class="dbtn" id="autoPlayBtn" onclick="window._debugAction('auto')" style="border-left:3px solid #44dd77;">Auto (A): OFF</button>
     <button class="dbtn" onclick="window._debugAction('shrink')">Shrink (S)</button>
     <button class="dbtn" id="autoCamBtn" onclick="window._debugAction('autocam')" style="border-left:3px solid #44aaff;">AutoCam: ON</button>
-    <div class="debug-title" style="margin-top:8px;">NARRADOR</div>
+    <div class="debug-title" style="margin-top:8px;">NARRATOR</div>
     <button class="dbtn" id="voiceToggleBtn" onclick="toggleVoiceCommentary()" style="border-left:3px solid #ec4899;">Voice: OFF</button>
-    <button class="dbtn" onclick="testVoice()" style="border-left:3px solid #ec4899;">Testar narrador</button>
-    <div class="debug-title" style="margin-top:8px;">VOZES DO NAVEGADOR</div>
+    <button class="dbtn" onclick="testVoice()" style="border-left:3px solid #ec4899;">Test narrator</button>
+    <div class="debug-title" style="margin-top:8px;">BROWSER VOICES</div>
     <button class="dbtn" id="ttsToggleBtn" onclick="toggleTTS()" style="border-left:3px solid #ff8800;">Announcer: ON</button>
-    <button class="dbtn" onclick="testAnnouncer()" style="border-left:3px solid #ff8800;">Testar anunciante</button>
-    <button class="dbtn" id="banterToggleBtn" onclick="toggleBanter()" style="border-left:3px solid #ff8800;">Conversa dos lutadores: OFF</button>
+    <button class="dbtn" onclick="testAnnouncer()" style="border-left:3px solid #ff8800;">Test announcer</button>
+    <button class="dbtn" id="banterToggleBtn" onclick="toggleBanter()" style="border-left:3px solid #ff8800;">Fighter chat: OFF</button>
   </div>
   <style>
     #debugPanel {
@@ -437,8 +441,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
   }
 }
 </script>
@@ -447,7 +451,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { OutlineEffect } from '/vendor/OutlineEffect.js'; // cópia local com correção de vazamento
 import { ELENCO_CARTUM } from '/elenco-cartum.js';
 
 // ===== CONFIG =====
@@ -455,9 +459,8 @@ const MAX_PLAYERS = 20;
 const ARENA_START_RADIUS = 15;
 const ARENA_END_RADIUS = 0.5;    // circle shrinks all the way down
 const ROUND_DURATION = 90;
-const MIN_ROUND_DURATION = 30; // Minimal 30 detik sebelum round bisa berakhir       // total round time in seconds
 const ROUND_COUNTDOWN = 5;
-const MIN_PLAYERS_TO_START = 3;
+const MIN_PLAYERS_TO_START = 2; // só pessoas da live; com menos, a arena fica em espera
 const INTERMISSION_TIME = 8;
 const GRAVITY = 20;
 const BASE_PUSH = 2.5;
@@ -556,7 +559,36 @@ const MESHY_CHARACTERS = [
 const ELENCO_NOVO = new URLSearchParams(location.search).get('elenco') !== 'classico';
 if (ELENCO_NOVO) MESHY_CHARACTERS.splice(0, MESHY_CHARACTERS.length, ...ELENCO_CARTUM);
 // Lutador feito em código (build) ou arquivo .glb (path): os dois devolvem { scene, animations }
-const carregarPersonagem = async mc => mc.build ? mc.build() : loader.loadAsync(mc.path);
+// Cada GLB é baixado e decodificado uma única vez; cada lutador recebe um clone com esqueleto próprio.
+// Geometria e texturas são compartilhadas entre os clones (marcadas para o disposeObject não as apagar).
+// Antes cada jogador baixava e decodificava o arquivo inteiro de novo (6 a 9 MB), travando a cada entrada.
+const _glbCarregados = new Map();
+function carregarGlbUmaVez(path) {
+  if (!_glbCarregados.has(path)) {
+    const promessa = loader.loadAsync(path).then(gltf => {
+      gltf.scene.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry.userData.compartilhado = true;
+        for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+          if (!m) continue;
+          for (const k in m) if (m[k] && m[k].isTexture) m[k].userData.compartilhado = true;
+        }
+      });
+      return gltf;
+    });
+    promessa.catch(() => _glbCarregados.delete(path)); // falhou: tenta de novo na próxima
+    _glbCarregados.set(path, promessa);
+  }
+  return _glbCarregados.get(path);
+}
+const carregarPersonagem = async mc => {
+  if (mc.build) return mc.build();
+  const gltf = await carregarGlbUmaVez(mc.path);
+  const scene = SkeletonUtils.clone(gltf.scene);
+  // material próprio por lutador (o clarão de golpe mexe no material); as texturas continuam compartilhadas
+  scene.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  return { scene, animations: gltf.animations };
+};
 const nomeDoPersonagem = id => (meshyTemplates[id] && meshyTemplates[id].nome) || id;
 // Loaded Meshy data: { path, preloaded, animMap } keyed by id
 const meshyTemplates = {};
@@ -586,6 +618,7 @@ const CARTUM = {
   corPiso: 0xb7a8ff,   // piso chapado no lugar da textura de pedra (null = mantém a textura)
 };
 const toonDegraus = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
+toonDegraus.userData.compartilhado = true; // usada por todos os materiais toon: disposeObject não apaga
 toonDegraus.minFilter = toonDegraus.magFilter = THREE.NearestFilter;
 toonDegraus.needsUpdate = true;
 let outlineFx = null;
@@ -602,7 +635,7 @@ function cartunizar(raiz, espessura = CARTUM.espLutador, corChapada = null) {
       if (!m || !m.isMeshStandardMaterial) return m;
       const t = new THREE.MeshToonMaterial({
         name: m.name, color: m.color, map: m.map, gradientMap: toonDegraus,
-        transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side,
+        transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, vertexColors: m.vertexColors,
         emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
       });
       if (corChapada !== null) { t.map = null; t.color = new THREE.Color(corChapada); }
@@ -643,7 +676,7 @@ const texImpacto = ESTILO_CARTUM ? texturaCartum((g, tam) => {
   caminhoEstrela(g, tam * 0.27, 8); g.fillStyle = '#ffd23f'; g.fill(); g.stroke();
   caminhoEstrela(g, tam * 0.14, 8); g.fillStyle = '#ffffff'; g.fill();
 }) : null;
-const texPalavras = ESTILO_CARTUM ? ['PÁ!', 'POF!', 'TUM!', 'PLAFT!'].map(txt => texturaCartum((g, tam) => {
+const texPalavras = ESTILO_CARTUM ? ['POW!', 'BAM!', 'THUD!', 'SMACK!'].map(txt => texturaCartum((g, tam) => {
   g.rotate(-0.12); g.font = `${tam * 0.3}px Impact, "Arial Black", sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = tam * 0.07; g.strokeStyle = '#140a26'; g.strokeText(txt, 0, 0);
@@ -674,7 +707,7 @@ function cartumImpacto(atacante, alvo, nx, nz, forte) {
 // Teste manual pelo console: cartumTeste() dispara um impacto forte entre dois lutadores vivos.
 window.cartumTeste = () => {
   const vivos = [...players.values()].filter(p => p.alive && p.model);
-  if (vivos.length < 2) return 'precisa de 2 lutadores';
+  if (vivos.length < 2) return 'needs 2 fighters';
   const [a, b] = vivos; cartumImpacto(a, b, 1, 0, true); return `${a.nickname} -> ${b.nickname}`;
 };
 function atualizarCartumFx(dt) {
@@ -737,11 +770,11 @@ window.cartumCamera = () => ({ fov: +camUltimo.fov.toFixed(2), rolo: +camUltimo.
 // ----- Etapa 2: cenário chapado, uma paleta por tema (as chaves são as de ARENA_THEMES) -----
 // ceu = faixas de cima para baixo, sem degradê. Com CARTUM.corPiso = null a arena mantém a textura.
 const CARTUM_PALETAS = {
-  blue_sky: { nome: 'Dia',        ceu: ['#3aa0ff', '#62bbff', '#9bd8ff', '#d9f2ff'], mar: '#1f7ad1', piso: '#f2c879', nuvem: '#ffffff', borda: '#ff5d5d' },
-  sunset:   { nome: 'Pôr do sol', ceu: ['#3a1e6e', '#8a2f7a', '#ff6b4a', '#ffc45e'], mar: '#4a2a8a', piso: '#e88a5a', nuvem: '#ffb07a', borda: '#ffd23f' },
-  night:    { nome: 'Noite',      ceu: ['#0d0b2e', '#1b1650', '#2e2378', '#4a35a0'], mar: '#15124a', piso: '#b7a8ff', nuvem: '#6f63c9', borda: '#ffd23f' },
-  forest:   { nome: 'Floresta',   ceu: ['#1f6b4a', '#38a169', '#8fd67a', '#e6f7a8'], mar: '#1c7a6a', piso: '#c9e06a', nuvem: '#f4ffd9', borda: '#ff5d5d' },
-  desert:   { nome: 'Doce',       ceu: ['#ff5fa2', '#ff8fb8', '#ffc27a', '#fff0b8'], mar: '#7a3fd1', piso: '#9be06a', nuvem: '#fff3d6', borda: '#7a3fd1' },
+  blue_sky: { nome: 'Day',        ceu: ['#3aa0ff', '#62bbff', '#9bd8ff', '#d9f2ff'], mar: '#1f7ad1', piso: '#f2c879', nuvem: '#ffffff', borda: '#ff5d5d' },
+  sunset:   { nome: 'Sunset', ceu: ['#3a1e6e', '#8a2f7a', '#ff6b4a', '#ffc45e'], mar: '#4a2a8a', piso: '#e88a5a', nuvem: '#ffb07a', borda: '#ffd23f' },
+  night:    { nome: 'Night',      ceu: ['#0d0b2e', '#1b1650', '#2e2378', '#4a35a0'], mar: '#15124a', piso: '#b7a8ff', nuvem: '#6f63c9', borda: '#ffd23f' },
+  forest:   { nome: 'Forest',   ceu: ['#1f6b4a', '#38a169', '#8fd67a', '#e6f7a8'], mar: '#1c7a6a', piso: '#c9e06a', nuvem: '#f4ffd9', borda: '#ff5d5d' },
+  desert:   { nome: 'Candy',       ceu: ['#ff5fa2', '#ff8fb8', '#ffc27a', '#fff0b8'], mar: '#7a3fd1', piso: '#9be06a', nuvem: '#fff3d6', borda: '#7a3fd1' },
 };
 let paletaCartumAtual = 'blue_sky';
 function pintar(raiz, cor) {
@@ -788,7 +821,7 @@ const scene = new THREE.Scene();
 // ===== ARENA THEMES =====
 window.ARENA_THEMES = {
   'blue_sky': {
-    name: 'Langit Biru',
+    name: 'Blue Sky',
     sky: ['#4A90D9', '#87CEEB', '#B0E0E6', '#E0F0FF', '#FFFFFF'],
     ocean: '#006994',
     arena: '#c4956a',
@@ -802,21 +835,21 @@ window.ARENA_THEMES = {
     fog: '#4a1942'
   },
   'night': {
-    name: 'Malam Hari',
+    name: 'Night',
     sky: ['#0a0a2e', '#1a1a4e', '#2a2a6e', '#3a3a8e', '#4a4aae'],
     ocean: '#0a0a3e',
     arena: '#2a2a2a',
     fog: '#1a1a3e'
   },
   'forest': {
-    name: 'Hutan',
+    name: 'Forest',
     sky: ['#2d5016', '#4a7c2e', '#6ba340', '#8fc460', '#b5e48c'],
     ocean: '#1a4010',
     arena: '#5c4033',
     fog: '#2d5016'
   },
   'desert': {
-    name: 'Gurun',
+    name: 'Desert',
     sky: ['#ff6b35', '#ff8c42', '#ffa62b', '#ffc078', '#ffe0b2'],
     ocean: '#c19a6b',
     arena: '#d4a76a',
@@ -891,6 +924,7 @@ function resize() {
   const h = canvas.parentElement.clientHeight;
   renderer.setSize(w, h);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  canvas.parentElement.style.setProperty('--hud', Math.max(1, Math.min(3.2, w / 440)).toFixed(3));
 }
 resize();
 window.addEventListener('resize', resize);
@@ -1478,7 +1512,11 @@ async function loadAssets() {
 
   // Load arena GLB
   try {
-    const arenaGltf = await loader.loadAsync('/assets/base.glb');
+    // No cartum com piso de cor lisa, usa a arena sem texturas (0,2 MB); a textura seria baixada e descartada.
+    const arenaLeve = ESTILO_CARTUM && CARTUM.corPiso !== null;
+    const arenaGltf = arenaLeve
+      ? await loader.loadAsync('/assets/base-leve.glb').catch(() => loader.loadAsync('/assets/base.glb'))
+      : await loader.loadAsync('/assets/base.glb');
     arenaMesh = arenaGltf.scene;
     arenaMesh.scale.setScalar(ARENA_BASE_SCALE);
     arenaMesh.position.y = 0; // Adjust if needed
@@ -1523,29 +1561,6 @@ async function loadAssets() {
 // ===== ROUND STATE MACHINE =====
 // WAITING → COUNTDOWN → ACTIVE → ENDED → INTERMISSION → WAITING
 let roundState = 'WAITING';
-let waitingTimer = 0; // Timer untuk auto-add viewers
-const WAITING_TIMEOUT = 5;
-let botsEnabled = false;
-let botRespawnCount = 0;
-let botsReady = false;
-const BOT_NAMES = [
-  // Nomes brasileiros comuns
-  'Ana', 'Bruno', 'Carla', 'Diego', 'Eduarda', 'Felipe', 'Gabriela', 'Henrique', 'Isabela',
-  'João', 'Karina', 'Lucas', 'Mariana', 'Nicolas', 'Olívia', 'Pedro', 'Rafaela', 'Samuel',
-  'Tatiane', 'Vinícius', 'Yasmin', 'Arthur', 'Beatriz', 'Caio', 'Daniela', 'Enzo', 'Fernanda',
-  'Gustavo', 'Helena', 'Igor', 'Júlia', 'Larissa', 'Matheus', 'Natália', 'Otávio', 'Paula',
-  'Rodrigo', 'Sofia', 'Thiago', 'Valentina', 'Wesley', 'Alice', 'Breno', 'Camila', 'Davi',
-  'Elisa', 'Fábio', 'Giovana', 'Hugo', 'Ingrid', 'Juliano', 'Lívia', 'Marcelo', 'Nina',
-  // Apelidos
-  'Biel', 'Duda', 'Gui', 'Juju', 'Lelê', 'Malu', 'Nando', 'Rafa', 'Tavinho', 'Zé',
-  'Bia', 'Cadu', 'Dani', 'Fefe', 'Gabi', 'Lulu', 'Mari', 'Pepê', 'Teté', 'Vivi',
-  // Nomes de lutador
-  'Rei_da_Arena', 'Rainha_do_Ringue', 'Fera_Brava', 'Trovão', 'Tufão',
-  'Jogador_Pro', 'Mestre_dos_Games', 'Lenda_Viva', 'Campeão', 'Desafiante',
-  'Cavaleiro_Negro', 'Dragão_de_Fogo', 'Águia_Dourada', 'Onça_Pintada', 'Touro_Bravo',
-  'Lobo_da_Noite', 'Tubarão', 'Jacaré_Valente', 'Capitão_Arena', 'Furacão'
-];
-let botCount = 0;
 let roundTimer = 0;
 let roundNumber = 0;
 // shrinkElapsed removed — using roundTimer for linear shrink
@@ -1554,29 +1569,27 @@ let countdownValue = 0;
 function setRoundState(state) {
   console.log(`[STATE] ${roundState} → ${state} (players=${players.size} alive=${countAlivePlayers()})`);
   roundState = state;
+  avisarCanhao({ tipo: 'rodada', estado: state }); // só no modo ponte
   const info = document.getElementById('roundInfo');
   const timer = document.getElementById('roundTimer');
 
   switch (state) {
     case 'WAITING':
-      botsEnabled = false; // Reset supaya bot bisa spawn lagi
-      botsReady = false;
-      botRespawnCount = 0; // Reset respawn counter
-      info.textContent = 'AGUARDANDO';
-      timer.textContent = '--';
+      info.textContent = 'WAITING';
+      timer.textContent = `${players.size}/${MIN_PLAYERS_TO_START}`; // contador de pessoas (ex.: 1/2)
       timer.classList.remove('urgent');
-      showBanner('AGUARDANDO', `Esperando jogadores...`);
+      showBanner('WAITING', `Waiting for fighters...`);
       arenaRadius = ARENA_START_RADIUS;
       updateArenaVisuals();
-      waitingTimer = 0; // Reset timer
       break;
 
     case 'COUNTDOWN':
       roundNumber++;
       clearStaleVoice(); // não deixa falas da rodada anterior tocarem na nova
       countdownValue = ROUND_COUNTDOWN;
-      info.textContent = `RODADA ${roundNumber}`;
-      showBanner(String(ROUND_COUNTDOWN), 'Preparem-se!');
+      window._ultimoCountdown = null;
+      info.textContent = `ROUND ${roundNumber}`;
+      showBanner(String(ROUND_COUNTDOWN), 'Get ready!');
       announcer.announceRoundStart(roundNumber);
       // Voice: announce round start
       const pNames = [];
@@ -1610,10 +1623,10 @@ function setRoundState(state) {
       break;
 
     case 'ACTIVE':
-      info.textContent = `RODADA ${roundNumber}`;
+      info.textContent = `ROUND ${roundNumber}`;
       roundTimer = ROUND_DURATION;
       hideBanner();
-      showBanner('VALENDO!', '');
+      showBanner('FIGHT!', '');
       SFX.fight();
       setTimeout(hideBanner, 1500);
       // Voice: round start call
@@ -1631,7 +1644,7 @@ function setRoundState(state) {
       if (winner) {
         winner.wins++;
         winner.score += 100;
-        showBanner(`${winner.nickname} VENCEU!`, `${winner.wins} vitórias — ${winner.roundKills} pontos`);
+        showBanner(`${winner.nickname} WINS!`, `${winner.wins} wins — ${winner.roundKills} points`);
         announcer.announceWinner(winner.nickname);
         // Teleport winner to arena center for victory dance
         winner.x = 0; winner.z = 0; winner.y = 0.25;
@@ -1692,7 +1705,7 @@ function setRoundState(state) {
           }, 2000);
         });
       } else {
-        showBanner('EMPATE!', 'Ninguém ficou na arena...');
+        showBanner('DRAW!', 'Nobody was left in the arena...');
         announcer.announceDraw();
         queueVoiceEvent('battle_ring_draw', { round: roundNumber }, 4);
         players.forEach(p => {
@@ -1716,58 +1729,17 @@ function setRoundState(state) {
 
     case 'INTERMISSION':
       roundTimer = INTERMISSION_TIME;
-      info.textContent = 'PRÓXIMA RODADA';
+      info.textContent = 'NEXT ROUND';
       hideBanner();
       break;
   }
-}
-
-// ===== BOT SYSTEM =====
-function spawnBot() {
-  botCount++;
-  const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
-  const botData = {
-    uniqueId: `bot_${botCount}_${Date.now()}`,
-    nickname: name,
-    profilePic: '',
-    // random character
-  };
-  createPlayer(botData);
-  addNotification(`<strong>${name}</strong> entrou na arena!`, 'power');
-  return botData;
-}
-
-function spawnBots(count) {
-  const actualCount = count || (2 + Math.floor(Math.random() * 6));
-  for (let i = 0; i < actualCount; i++) {
-    setTimeout(() => spawnBot(), i * 500);
-  }
-  botsEnabled = true;
-  botsReady = true;
-  addNotification(`${actualCount} lutadores entraram na arena!`, 'power');
-}
-
-function removeBots() {
-  const botsToRemove = [];
-  players.forEach((p, id) => {
-    if (p.uniqueId.startsWith('bot_')) {
-      botsToRemove.push(id);
-    }
-  });
-  botsToRemove.forEach(id => {
-    removePlayer(id);
-  });
-  botsEnabled = false;
-  botCount = 0;
-  updatePlayerCount();
-  addNotification('Bots removidos!', '');
 }
 
 // Test gift function
 function testGift(tier) {
   const alive = cachedAlivePlayers;
   if (alive.length === 0) {
-    addNotification('Nenhum jogador!', '');
+    addNotification('No players!', '');
     return;
   }
   const target = alive[Math.floor(Math.random() * alive.length)];
@@ -1792,77 +1764,18 @@ function testGift(tier) {
   });
 }
 
-// Auto-logic bot bergerak
-function updateBots(dt) {
-  if (!botsEnabled) return;
-  
-  players.forEach(p => {
-    if (!p.uniqueId.startsWith('bot_') || !p.alive) return;
-    
-    // Bot bergerak acak (lebih sering)
-    if (Math.random() < 0.05) { // 5% chance per frame untuk ganti arah
-      p.targetX = (Math.random() - 0.5) * 12;
-      p.targetZ = (Math.random() - 0.5) * 12;
-    }
-    
-    // Bot pukul player lain (lebih sering)
-    if (Math.random() < 0.02) { // 2% chance per frame untuk pukul
-      const targets = Array.from(players.values()).filter(t => 
-        t.uniqueId !== p.uniqueId && t.alive
-      );
-      if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
-        const dx = target.x - p.x;
-        const dz = target.z - p.z;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 4) {
-          // Bot pukul player
-          target.vx += (dx / dist) * 4;
-          target.vz += (dz / dist) * 4;
-          target.vy = 1.5;
-          target.onGround = false;
-          target.lastPushedBy = p.uniqueId;
-          setPlayerAnim(target, 'hit', 2);
-          target.hitTimer = 0.5;
-        }
-      }
-    }
-  });
-}
-
 function updateRoundState(dt) {
   switch (roundState) {
     case 'WAITING': {
-      const alive = countAlivePlayers();
-      waitingTimer += dt;
-
-      if (alive >= MIN_PLAYERS_TO_START) {
-        // Sudah cukup pemain, langsung mulai
+      // Conta todos os lutadores cadastrados, não só os vivos: quem caiu na rodada anterior
+      // continua na arena e revive no COUNTDOWN.
+      const n = players.size;
+      if (n >= MIN_PLAYERS_TO_START) {
         setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-      } else if (alive >= 1 && !botsEnabled) {
-        // Ada viewer tapi kurang dari 3 → langsung spawn bot
-        const botsNeeded = MIN_PLAYERS_TO_START - alive;
-        botsEnabled = true;
-        spawnBots(botsNeeded);
-        addNotification(`${botsNeeded} bots entraram para ajudar!`, 'power');
-      } else if (botsReady && countAlivePlayers() >= 1) {
-        // Bot sudah siap + ada viewer, mulai
-        setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-        botsReady = false;
-      } else if (waitingTimer >= 5 && !botsEnabled) {
-        // 5 detik habis, ga ada viewer → spawn bot aja
-        botsEnabled = true;
-        spawnBots(3);
-        addNotification('Bot entrou na arena!', 'power');
-      } else if (botsReady) {
-        // Bot sudah siap (walau ga ada viewer), mulai aja
-        setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-        botsReady = false;
       } else {
-        document.getElementById('roundTimer').textContent = botsEnabled ? 'Carregando...' : `Esperando... (${Math.ceil(Math.max(0, 5 - waitingTimer))}s)`;
+        const timerEl = document.getElementById('roundTimer');
+        const texto = `${n}/${MIN_PLAYERS_TO_START}`;
+        if (timerEl.textContent !== texto) timerEl.textContent = texto; // escreve no DOM só quando muda
       }
       break;
     }
@@ -1873,9 +1786,12 @@ function updateRoundState(dt) {
         setRoundState('ACTIVE');
       } else {
         const v = Math.ceil(countdownValue);
-        document.getElementById('roundTimer').textContent = v;
-        showBanner(String(v), v === 1 ? 'VAI!' : 'Preparem-se!');
-        SFX.countdown();
+        if (v !== window._ultimoCountdown) { // antes refazia faixa, layout e som a cada quadro
+          window._ultimoCountdown = v;
+          document.getElementById('roundTimer').textContent = v;
+          showBanner(String(v), v === 1 ? 'GO!' : 'Get ready!');
+          SFX.countdown();
+        }
       }
       break;
 
@@ -1890,8 +1806,10 @@ function updateRoundState(dt) {
       // Countdown timer display
       const display = Math.ceil(timeLeft);
       const timerEl = document.getElementById('roundTimer');
-      timerEl.textContent = display;
-      timerEl.classList.toggle('urgent', display <= 15);
+      if (timerEl.textContent !== String(display)) { // escreve no DOM só quando o número muda
+        timerEl.textContent = display;
+        timerEl.classList.toggle('urgent', display <= 15);
+      }
       // Shrink warning beep at key moments
       if (display === 60 || display === 30 || display === 15 || display === 10 || display <= 5) {
         if (!window._lastShrinkBeep || window._lastShrinkBeep !== display) {
@@ -1905,49 +1823,12 @@ function updateRoundState(dt) {
 
       // Check win condition
       const alive = countAlivePlayers();
-      const roundElapsed = ROUND_DURATION - timeLeft;
-      document.getElementById('aliveCount').textContent = alive;
+      const vivosEl = document.getElementById('aliveCount');
+      if (vivosEl.textContent !== String(alive)) vivosEl.textContent = alive;
 
-      // Auto-spawn bots kalau kurang dari 3 pemain di tengah permainan
-      if (alive < 3 && botsEnabled && botRespawnCount < 5 && roundElapsed > 5) {
-        const botsAlive = Array.from(players.values()).filter(p =>
-          p.uniqueId.startsWith('bot_') && p.alive
-        ).length;
-        const viewersAlive = alive - botsAlive;
-        // Spawn bot untuk jaga minimal 3 pemain total
-        const botsNeeded = 3 - alive;
-        if (botsNeeded > 0) {
-          spawnBots(botsNeeded);
-          botRespawnCount++;
-          addNotification(`${botsNeeded} novos lutadores entraram!`, 'power');
-        }
-      }
-
-      if (alive <= 1 && roundElapsed >= MIN_ROUND_DURATION) {
-        // Last player standing — end only after minimum duration
-        if (alive === 0) {
-          // Tidak ada yang hidup — spawn bot lagi, jangan end
-          if (botRespawnCount < 5) {
-            spawnBots(1 + Math.floor(Math.random() * 4));
-            botRespawnCount++;
-          } else {
-            setRoundState('ENDED');
-          }
-        } else {
-          setRoundState('ENDED');
-        }
-      } else if (alive <= 1 && roundElapsed < MIN_ROUND_DURATION) {
-        // Still too early — spawn more bots if needed
-        if (botsEnabled && alive <= 1) {
-          const botsAlive = Array.from(players.values()).filter(p =>
-            p.uniqueId.startsWith('bot_') && p.alive
-          ).length;
-          if (botsAlive === 0 && botRespawnCount < 5) {
-            spawnBots(1 + Math.floor(Math.random() * 4));
-            botRespawnCount++;
-            addNotification('Mais um bot entrou!', 'power');
-          }
-        }
+      if (alive <= 1) {
+        // Sobrou 1 vivo (vence) ou ninguém (vence quem tem mais pontos na rodada): fim na hora
+        setRoundState('ENDED');
       } else if (timeLeft <= 0) {
         // Timer ran out with multiple alive — pick winner by kills/score
         setRoundState('ENDED');
@@ -1973,19 +1854,8 @@ function updateRoundState(dt) {
       }
 
       if (roundTimer <= 0) {
-        // Pastikan minimal 3 pemain sebelum round berikutnya
-        const alive = countAlivePlayers();
-        if (alive < 3) {
-          const botsNeeded = 3 - alive;
-          spawnBots(botsNeeded);
-          botsEnabled = true;
-          addNotification(`${botsNeeded} novos lutadores entraram!`, 'power');
-        }
-        if (countAlivePlayers() >= MIN_PLAYERS_TO_START || players.size >= MIN_PLAYERS_TO_START) {
-          setRoundState('COUNTDOWN');
-        } else {
-          setRoundState('WAITING');
-        }
+        // Próxima rodada só com o mínimo de pessoas cadastradas; senão, volta à espera
+        setRoundState(players.size >= MIN_PLAYERS_TO_START ? 'COUNTDOWN' : 'WAITING');
       }
       break;
     }
@@ -2071,16 +1941,17 @@ function hashCode(str) {
   return Math.abs(hash);
 }
 
-// Ordem de saída com a arena cheia: bot, depois quem nunca interagiu (eliminado antes de vivo),
+// Ordem de saída com a arena cheia: quem nunca interagiu (eliminado antes de vivo),
 // depois quem interagiu (eliminado antes de vivo). No empate, sai quem está parado há mais tempo.
-// Entrada passiva (só entrou na live) só pode ocupar o lugar de um bot.
+// Entrada passiva (só entrou na live) nunca tira ninguém.
 function escolherQuemSai(entradaPassiva) {
-  const nivel = p => p.uniqueId.startsWith('bot_') ? 0 : (p.passivo && p.score === 0 ? (p.alive ? 2 : 1) : (p.alive ? 4 : 3));
+  if (entradaPassiva) return null;
+  const nivel = p => (p.passivo && p.score === 0 ? (p.alive ? 2 : 1) : (p.alive ? 4 : 3));
   let sai = null;
   players.forEach(p => {
     if (!sai || nivel(p) < nivel(sai) || (nivel(p) === nivel(sai) && p.lastActive < sai.lastActive)) sai = p;
   });
-  return (sai && entradaPassiva && nivel(sai) > 0) ? null : sai;
+  return sai;
 }
 
 // Track pending async loads to prevent duplicates
@@ -2095,8 +1966,9 @@ async function createPlayer(viewer) {
   if (pendingPlayers.has(viewer.uniqueId)) return null;
 
   // Arena cheia: quem interagiu (like, comentário, presente...) tem prioridade sobre quem só entrou na live.
-  if (players.size >= MAX_PLAYERS) {
-    const sai = escolherQuemSai(!!viewer._passivo);
+  // Conta também quem ainda está carregando o modelo; sem isso, entradas em rajada passavam do limite.
+  if (players.size + pendingPlayers.size >= MAX_PLAYERS) {
+    const sai = players.size ? escolherQuemSai(!!viewer._passivo) : null;
     if (!sai) return null;                 // quem só entrou na live não tira ninguém: fica de fora
     removePlayer(sai.uniqueId);
   }
@@ -2132,7 +2004,7 @@ async function createPlayer(viewer) {
       isMeshy = true;
 
       model.traverse(child => {
-        if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
+        if (child.isMesh) { child.castShadow = !child.material.transparent; child.receiveShadow = true; } // rosto 2D não projeta sombra
         if (child.isBone) {
           boneMap[child.name] = child;
           if (child.name === 'Hips') hipsBone = child;
@@ -2279,7 +2151,7 @@ async function createPlayer(viewer) {
 
   players.set(viewer.uniqueId, player);
   updatePlayerCount();
-  addNotification(`<strong>${player.nickname}</strong> entrou na arena!`);
+  addNotification(`<strong>${player.nickname}</strong> joined the arena!`);
   setupFocusButtons(); // Refresh focus panel
   setTimeout(() => iniciarDestaque(player), 500); // entrou alguém: a câmera fecha nele e em quem está perto
   return player;
@@ -2542,7 +2414,7 @@ const texCoracao = texturaLike(128, 128, (g) => {
 const texRitmo = {}; // um letreiro por nível: "GOLPES x1,5" ... "GOLPES x3"
 function texturaRitmo(nivel) {
   if (!texRitmo[nivel]) {
-    const txt = `GOLPES x${(1 + LIKE_RITMO.porNivel * nivel).toLocaleString('pt-BR')}`;
+    const txt = `HITS x${(1 + LIKE_RITMO.porNivel * nivel).toLocaleString('en-US')}`;
     texRitmo[nivel] = texturaLike(512, 128, (g, w, h) => {
       g.font = '84px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#140a26'; g.strokeText(txt, w / 2, h / 2);
@@ -2584,8 +2456,8 @@ function iniciarDestaque(centro) {
   if (agora - destaque.ultimo < DESTAQUE.folga) return false;
   const vivos = [...players.values()].filter(p => p.alive && p.model);
   if (vivos.length < 2) return false;
-  // O centro do destaque é sempre um lutador real, em rodízio; só com bots na arena não há destaque.
-  const a = (centro && centro.alive && ehReal(centro)) ? centro : proximoRealNaCamera();
+  // O centro do destaque é quem acabou de entrar ou, senão, o próximo vivo do rodízio da câmera.
+  const a = (centro && centro.alive) ? centro : proximoRealNaCamera();
   if (!a) return false;
   a._naCamera = performance.now();
   const perto = vivos.filter(o => o !== a).map(o => ({ o, d: Math.hypot(o.x - a.x, o.z - a.z) })).sort((m, n) => m.d - n.d);
@@ -2620,7 +2492,7 @@ function atualizarLikes(dt) {
     if (destaque.proximo <= 0 && iniciarDestaque()) destaque.proximo = DESTAQUE.intervalo;
   }
 }
-window.likeEstado = () => ({ camAteReal: (() => { let m = null; players.forEach(p => { if (p.alive && ehReal(p)) { const d = Math.hypot(camera.position.x - p.x, camera.position.y - 1, camera.position.z - p.z); if (m === null || d < m) m = d; } }); return m === null ? null : +m.toFixed(1); })(), destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname), centroId: destaque.grupo[0] ? destaque.grupo[0].uniqueId : null },
+window.likeEstado = () => ({ camAteReal: (() => { let m = null; players.forEach(p => { if (p.alive) { const d = Math.hypot(camera.position.x - p.x, camera.position.y - 1, camera.position.z - p.z); if (m === null || d < m) m = d; } }); return m === null ? null : +m.toFixed(1); })(), destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname), centroId: destaque.grupo[0] ? destaque.grupo[0].uniqueId : null },
   ritmo: [...players.values()].filter(p => p.ritmoT > 0).map(p => ({ nick: p.nickname, fator: fatorRitmo(p), resta: +p.ritmoT.toFixed(1) })), fx: likeFx.length,
   golpes: [...players.values()].filter(p => p.alive).map(p => ({ id: p.uniqueId, golpes: p._golpes || 0, anim: p.currentAnim, y: +p.y.toFixed(2) })) });
 window.iniciarDestaque = iniciarDestaque;
@@ -2857,13 +2729,13 @@ function eliminatePlayer(player) {
       killer.kills++;
       killer.roundKills++;
       killer.score += 25;
-      addNotification(`<strong>${killer.nickname}</strong> empurrou <strong>${player.nickname}</strong> para fora!`, 'out');
+      addNotification(`<strong>${killer.nickname}</strong> pushed <strong>${player.nickname}</strong> out!`, 'out');
     } else {
-      addNotification(`<strong>${player.nickname}</strong> caiu!`, 'out');
+      addNotification(`<strong>${player.nickname}</strong> fell!`, 'out');
     announcer.announceElimination(player.nickname);
     }
   } else {
-    addNotification(`<strong>${player.nickname}</strong> caiu!`, 'out');
+    addNotification(`<strong>${player.nickname}</strong> fell!`, 'out');
     announcer.announceElimination(player.nickname);
   }
 
@@ -2897,15 +2769,7 @@ async function handleLike(data) {
   const count = Math.min(data.likeCount || 1, 1);
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on first like — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} foi substituído por ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on first like
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -2917,7 +2781,7 @@ async function handleLike(data) {
   
   // O like só mexe no lutador de quem curtiu: ele passa a dar mais golpes por alguns segundos.
   darRitmo(p);
-  addNotification(`❤️ <strong>${p.nickname}</strong>: golpes x${fatorRitmo(p).toLocaleString('pt-BR')}`);
+  addNotification(`❤️ <strong>${p.nickname}</strong>: hits x${fatorRitmo(p).toLocaleString('en-US')}`);
 }
 
 async function handleChat(data) {
@@ -2937,9 +2801,9 @@ async function handleChat(data) {
     }
     p = await createPlayer(data);
     if (p) {
-      const charLabel = p._meshyId ? ` como ${nomeDoPersonagem(p._meshyId)}` : '';
+      const charLabel = p._meshyId ? ` as ${nomeDoPersonagem(p._meshyId)}` : '';
       SFX.join();
-      addNotification(`<strong>${p.nickname}</strong> entrou${charLabel}! 🎮`, 'power');
+      addNotification(`<strong>${p.nickname}</strong> joined${charLabel}! 🎮`, 'power');
       queueVoiceEvent('battle_ring_join', { nickname: p.nickname, character: p._meshyId ? nomeDoPersonagem(p._meshyId) : null }, 1);
     }
     if (!p) return;
@@ -2959,7 +2823,7 @@ async function handleChat(data) {
   // Comentar "fast", como curtir, aumenta o ataque (mais golpes)
   if (/\bfast\b/.test(msg)) {
     darRitmo(p);
-    addNotification(`⚡ <strong>${p.nickname}</strong>: golpes x${fatorRitmo(p).toLocaleString('pt-BR')}`);
+    addNotification(`⚡ <strong>${p.nickname}</strong>: hits x${fatorRitmo(p).toLocaleString('en-US')}`);
     return;
   }
   // EMPURRÃO — qualquer outro comentário faz o lutador dar um empurrão forte no oponente mais próximo
@@ -2973,7 +2837,7 @@ async function handleChat(data) {
     if (dist > engageDist(p)) { const passo = Math.min(3.0, (dist - engageDist(p)) * 6); p.vx += nx * passo; p.vz += nz * passo; }
     if (p.punchTimer <= 0) iniciarSoco(p, target, { force, forte: true });
     else p._socoPendente = { target, quando: performance.now() + 150, force, forte: true };
-    addNotification(`<strong>${p.nickname}</strong> empurrou ${target.nickname}!`);
+    addNotification(`<strong>${p.nickname}</strong> pushed ${target.nickname}!`);
   }
 }
 
@@ -3028,15 +2892,7 @@ async function handleGift(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on gift — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} foi substituído por ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on gift
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -3078,7 +2934,7 @@ async function handleGift(data) {
     }, 800); // Delay untuk efek dramatis
     
     SFX.giftVIP();
-    addNotification(`☄️ <strong>${p.nickname}</strong> chamou um METEORO!`, 'gift');
+    addNotification(`☄️ <strong>${p.nickname}</strong> called a METEOR!`, 'gift');
     // Spin animation on gifter + bright purple aura
     if (p.alive) { setPlayerAnim(p, 'spin', 5); p.punchTimer = getAnimDuration(p, 'spin'); }
     highlightGifter(p, 0xff00ff, 4.0);
@@ -3126,7 +2982,7 @@ async function handleGift(data) {
       shakeCamera(1.5);
     }, 500);
     
-    addNotification(`🌪️ <strong>${p.nickname}</strong> chamou um TORNADO!`, 'gift');
+    addNotification(`🌪️ <strong>${p.nickname}</strong> called a TORNADO!`, 'gift');
     showPowerFlash();
     showGiftBanner(p.nickname, '🌪️ SHOCKWAVE SLAM', '#ff4400', diamonds);
     announcer.announceGift(p.nickname, 'SHOCKWAVE SLAM', 'big');
@@ -3166,9 +3022,9 @@ async function handleGift(data) {
         }
       });
       SFX.giftMedium();
-      addNotification(`⚡ <strong>${p.nickname}</strong> atacou <strong>${nearest.nickname}</strong>!`, 'gift');
+      addNotification(`⚡ <strong>${p.nickname}</strong> attacked <strong>${nearest.nickname}</strong>!`, 'gift');
     } else {
-      addNotification(`⚡ <strong>${p.nickname}</strong> deu uma PANCADA NO CHÃO!`, 'gift');
+      addNotification(`⚡ <strong>${p.nickname}</strong> did a GROUND SLAM!`, 'gift');
     }
     showGiftBanner(p.nickname, '⚡ GROUND SLAM', '#ffaa00', diamonds);
     announcer.announceGift(p.nickname, 'GROUND SLAM', 'medium');
@@ -3186,7 +3042,7 @@ async function handleGift(data) {
     if (p.alive) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
     highlightGifter(p, 0x44ff44, 2.0);
     SFX.giftSmall();
-    addNotification(`❤️ <strong>${p.nickname}</strong> ganhou FORÇA EXTRA!`, 'power');
+    addNotification(`❤️ <strong>${p.nickname}</strong> got EXTRA POWER!`, 'power');
     announcer.announceGift(p.nickname, 'POWER UP', 'small');
   }
 }
@@ -3194,17 +3050,9 @@ async function handleGift(data) {
 async function handleFollow(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
-  if (!p) { // Auto-join on follow as a reward — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} foi substituído por ${data.nickname}!`, '');
-      }
-    }
+  if (!p) { // Auto-join on follow as a reward
     p = await createPlayer(data);
-    if (p) addNotification(`<strong>${p.nickname}</strong> seguiu e entrou! 👊`, 'power');
+    if (p) addNotification(`<strong>${p.nickname}</strong> followed and joined! 👊`, 'power');
     if (!p) return;
   }
   p.score += 10;
@@ -3216,23 +3064,15 @@ async function handleFollow(data) {
   
   // Tantrum flex animation
   if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
-  addNotification(`⭐ <strong>${p.nickname}</strong> seguiu! +30% de FORÇA!`, 'power');
-  announcer.announce(`${p.nickname} seguiu! A força aumentou!`);
+  addNotification(`⭐ <strong>${p.nickname}</strong> followed! +30% POWER!`, 'power');
+  announcer.announce(`${p.nickname} followed! The power went up!`);
 }
 
 async function handleShare(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on share — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} foi substituído por ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on share
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -3246,7 +3086,7 @@ async function handleShare(data) {
   
   // Block/shield animation
   if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'block', 2); p.punchTimer = getAnimDuration(p, 'block'); }
-  addNotification(`🛡️ <strong>${p.nickname}</strong> compartilhou! Velocidade + Escudo!`, 'power');
+  addNotification(`🛡️ <strong>${p.nickname}</strong> shared! Speed + Shield!`, 'power');
 }
 
 function getLeader() {
@@ -3350,7 +3190,7 @@ function addNotification(html, type = '') {
   el.innerHTML = html;
   container.appendChild(el);
   el._some = setTimeout(() => el.remove(), 4000);
-  while (container.children.length > 6) container.removeChild(container.firstChild);
+  while (container.children.length > 3) container.removeChild(container.firstChild); // 3 avisos: mais que isso cobre a luta
 }
 
 // ===== POWER FLASH =====
@@ -3368,16 +3208,16 @@ function showGiftBanner(nickname, tierName, tierColor, diamonds) {
     banner.id = 'giftBanner';
     banner.style.cssText = `
       position:absolute; top:0; left:0; width:100%; height:100%;
-      display:flex; flex-direction:column; align-items:center; justify-content:center;
-      pointer-events:none; z-index:200; opacity:0; transition:opacity 0.5s;
+      display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:29vh;
+      pointer-events:none; z-index:110; opacity:0; transition:opacity 0.5s;
     `;
     banner.innerHTML = `
       <div id="giftOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.4) 100%);"></div>
       <div id="giftParticles" style="position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;"></div>
       <div style="position:relative;z-index:1;text-align:center;">
-        <div id="giftEmoji" style="font-size:80px;margin-bottom:12px;animation:giftPulse 0.5s ease-in-out;"></div>
-        <div id="giftTier" style="font-size:22px;font-weight:900;letter-spacing:6px;text-transform:uppercase;margin-bottom:10px;text-shadow:0 0 20px ${tierColor};"></div>
-        <div id="giftUser" style="font-size:42px;font-weight:900;text-shadow:0 0 30px rgba(0,0,0,0.9);margin-bottom:10px;"></div>
+        <div id="giftEmoji" style="font-size:clamp(26px,4vh,80px);margin-bottom:4px;animation:giftPulse 0.5s ease-in-out;"></div>
+        <div id="giftTier" style="font-size:clamp(14px,2vh,40px);font-weight:900;letter-spacing:4px;text-transform:uppercase;margin-bottom:4px;text-shadow:0 0 20px ${tierColor};"></div>
+        <div id="giftUser" style="font-size:clamp(22px,3.6vh,72px);font-weight:900;text-shadow:0 0 30px rgba(0,0,0,0.9);margin-bottom:10px;"></div>
         <div id="giftDiamonds" style="font-size:24px;opacity:0.9;text-shadow:0 0 10px rgba(0,0,0,0.8);"></div>
       </div>
       <style>
@@ -3472,26 +3312,18 @@ function highlightGifter(player, color, duration) {
 // ===== MEMORY MANAGEMENT: Dispose helper =====
 function disposeObject(obj) {
   if (!obj) return;
-  // If it's a Group or has children, traverse all
-  if (obj.traverse) {
-    obj.traverse(child => {
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-        } else {
-          if (child.material.map) child.material.map.dispose();
-          child.material.dispose();
-        }
-      }
-    });
-  }
-  // Direct dispose for non-traversable objects
-  if (obj.geometry) obj.geometry.dispose();
-  if (obj.material) {
-    if (obj.material.map) obj.material.map.dispose();
-    obj.material.dispose();
-  }
+  // Libera geometria, material e todas as texturas do material (não só .map).
+  // O que está marcado como compartilhado (GLB em cache, rosto do elenco cartum) fica: outros lutadores usam.
+  const liberar = o => {
+    if (o.geometry && !o.geometry.userData.compartilhado) o.geometry.dispose();
+    if (!o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (!m) continue;
+      for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.userData.compartilhado) t.dispose(); }
+      m.dispose();
+    }
+  };
+  if (obj.traverse) obj.traverse(liberar); else liberar(obj);
 }
 
 const particles = [];
@@ -3947,7 +3779,10 @@ function updateParticles(dt) {
         child.rotation.z += dt * (idx + 1) * 0.5;
         child.position.y = idx * 0.5 + Math.sin(Date.now() * 0.003 + idx) * 0.2;
       });
-      p.mesh.material.opacity = Math.max(0, p.life / 3.0);
+      // o tornado é um grupo (sem material próprio): o esmaecer vai nas peças.
+      // Antes esta linha lançava erro a cada quadro e a tela congelava enquanto o tornado durava.
+      const op = Math.max(0, Math.min(1, p.life / 3.0));
+      p.mesh.traverse(c => { if (c.material && c.material.transparent) c.material.opacity = Math.min(c.material.opacity, op); });
     }
     // Energy Ball
     else if (p.isEnergyBall) {
@@ -3989,7 +3824,7 @@ function updateParticles(dt) {
 function updateLeaderboard() {
   const sorted = Array.from(players.values())
     .sort((a, b) => b.wins - a.wins || b.kills - a.kills || b.score - a.score)
-    .slice(0, 8);
+    .slice(0, 5); // 5 linhas legíveis no celular; com 8 o painel descia até os lutadores
 
   const container = document.getElementById('lbRows');
   container.innerHTML = sorted.map((p, i) => {
@@ -4019,11 +3854,10 @@ const CAMERA_MODES = [
 let cameraModeIndex = 0;
 let cameraAngleSpeed = 0.15; // Kecepatan rotasi kamera
 
-// Lutador real = alguém da live (não bot). A câmera reveza: escolhe sempre o real vivo que está há mais tempo sem aparecer.
-const ehReal = p => !p.uniqueId.startsWith('bot_');
+// A câmera reveza entre os lutadores (todos são pessoas da live): escolhe sempre o vivo que está há mais tempo sem aparecer.
 function proximoRealNaCamera() {
   let vez = null;
-  players.forEach(p => { if (p.alive && p.model && ehReal(p) && (!vez || (p._naCamera || 0) < (vez._naCamera || 0))) vez = p; });
+  players.forEach(p => { if (p.alive && p.model && (!vez || (p._naCamera || 0) < (vez._naCamera || 0))) vez = p; });
   if (vez) vez._naCamera = performance.now();
   return vez;
 }
@@ -4257,20 +4091,6 @@ function updateCamera(dt) {
           targetZ = Math.cos(cameraOrbitAngle) * camDist;
           lookTarget = new THREE.Vector3(0, 0.5, 0);
       }
-      
-      // Poucos usuários no meio de bots: a câmera fica sempre perto de um usuário real (o da vez, em rodízio),
-      // em vez dos planos abertos da arena, que mostrariam principalmente bots.
-      {
-        const vivosCam = cachedAlivePlayers;
-        const reaisCam = vivosCam.filter(ehReal).length;
-        if (reaisCam > 0 && reaisCam < vivosCam.length) {
-          const plano = [[6.5, 3.6], [5.2, 2.7], [8, 5]][cameraModeIndex % 3];
-          targetX = autoCamTarget.x + Math.sin(cameraOrbitAngle) * plano[0];
-          targetZ = autoCamTarget.z + Math.cos(cameraOrbitAngle) * plano[0];
-          camHeight = plano[1];
-          lookTarget = new THREE.Vector3(autoCamTarget.x, 1.1, autoCamTarget.z);
-        }
-      }
       camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), dt * 1.5);
       orbitControls.target.lerp(lookTarget, dt * 1.5);
     } else {
@@ -4291,7 +4111,7 @@ function shakeCamera(duration = 0.3) {
   cameraShakeTimer = duration;
 }
 
-// ===== AUTO-PLAY / BOT SYSTEM =====
+// ===== AUTO-PLAY =====
 let autoPlay = false;
 function updateAutoPlayBtn() {
   const b = document.getElementById('autoPlayBtn');
@@ -4335,8 +4155,8 @@ document.addEventListener('keydown', (e) => {
     case 'D':
       (async () => {
         for (let i = 0; i < 10; i++) {
-          const id = 'bot_' + Math.floor(Math.random() * 10000);
-          await createPlayer({ uniqueId: id, nickname: 'Bot_' + id.slice(-4) });
+          const id = 'test_' + Math.floor(Math.random() * 10000); // lutador de teste (só por tecla do operador)
+          await createPlayer({ uniqueId: id, nickname: 'Tester_' + id.slice(-4) });
         }
       })();
       break;
@@ -4380,20 +4200,20 @@ document.addEventListener('keydown', (e) => {
         if (players.size >= MIN_PLAYERS_TO_START) {
           setRoundState('COUNTDOWN');
         } else {
-          addNotification(`Precisa de pelo menos ${MIN_PLAYERS_TO_START} jogadores! (${players.size}/${MIN_PLAYERS_TO_START})`);
+          addNotification(`Needs at least ${MIN_PLAYERS_TO_START} players! (${players.size}/${MIN_PLAYERS_TO_START})`);
         }
       }
       break;
     case 'A':
       autoPlay = !autoPlay;
-      addNotification(autoPlay ? 'Jogo automático ligado' : 'Jogo automático desligado');
+      addNotification(autoPlay ? 'Auto play on' : 'Auto play off');
       updateAutoPlayBtn();
       break;
     case 'C': {
       // Simulate chat — if players exist, send chat bubble; otherwise join
       const existing = Array.from(players.values());
       if (existing.length > 0) {
-        const msgs = ['Haha!', 'Let\'s go!', 'Push him!', 'GG', 'Lari!', 'Kanan!', 'Left!', 'Terbaik!'];
+        const msgs = ['Haha!', 'Let\'s go!', 'Push him!', 'GG', 'Run!', 'Right!', 'Left!', 'The best!'];
         const t = existing[Math.floor(Math.random() * existing.length)];
         handleChat({ uniqueId: t.uniqueId, nickname: t.nickname, comment: msgs[Math.floor(Math.random() * msgs.length)] });
       } else {
@@ -4405,7 +4225,7 @@ document.addEventListener('keydown', (e) => {
     case 'S':
       arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
       updateArenaVisuals();
-      addNotification(`Arena encolheu para ${arenaRadius.toFixed(1)}`);
+      addNotification(`Arena shrank to ${arenaRadius.toFixed(1)}`);
       break;
     case 'V':
       window._debugAction('autocam');
@@ -4434,6 +4254,33 @@ document.addEventListener('keydown', (e) => {
 // ===== SOCKET.IO =====
 const params = new URLSearchParams(window.location.search);
 const ROOM = params.get('room') || '';
+
+// Modo ponte (?ponte=canhao): roda dentro do Canhão de Avatar, que repassa os eventos por postMessage.
+const PONTE = params.get('ponte') === 'canhao';
+const avisarCanhao = (msg) => {
+  if (PONTE && window.parent !== window) window.parent.postMessage({ origem: 'battle-ring', ...msg }, '*');
+};
+
+// Entrada na live (socket ou ponte).
+async function viewerJoin(data) {
+  // AUTO JOIN por padrão: quem entra na live já vira lutador.
+  // É entrada passiva: com a arena cheia não entra (nunca tira ninguém).
+  if (data && data.uniqueId && !players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
+    const p = await createPlayer({ ...data, _passivo: true });
+    if (p) SFX.join();
+  }
+  handleViewerJoin(data);
+}
+
+// Ponte: aceita só mensagens do parent com origem 'canhao' e usa os mesmos handlers do socket.
+function ligarPonte() {
+  const acoes = { 'viewer-join': viewerJoin, chat: handleChat, like: handleLike, gift: handleGift, follow: handleFollow, share: handleShare };
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data || e.data.origem !== 'canhao') return;
+    const acao = acoes[e.data.evento];
+    if (acao && e.data.dados) acao(e.data.dados);
+  });
+}
 
 let socket = null;
 function connectSocket() {
@@ -4469,15 +4316,7 @@ function connectSocket() {
       if (data.displayType?.includes('share')) handleShare(data);
     });
 
-    socket.on('viewer-join', async (data) => {
-      // AUTO JOIN por padrão: quem entra na live já vira lutador.
-      // É entrada passiva: com a arena cheia só ocupa lugar de bot, nunca tira quem interagiu.
-      if (data && data.uniqueId && !players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
-        const p = await createPlayer({ ...data, _passivo: true });
-        if (p) SFX.join();
-      }
-      handleViewerJoin(data);
-    });
+    socket.on('viewer-join', viewerJoin);
 
     socket.on('room-stats', (data) => {
       // Could display viewer count
@@ -4486,9 +4325,9 @@ function connectSocket() {
     socket.on('connection-status', (data) => {
       console.log('Connection status:', data);
       if (data.connected) {
-        addNotification(`Live conectada! Sala: ${data.roomId}`, 'power');
+        addNotification(`Live connected! Room: ${data.roomId}`, 'power');
       } else if (data.error) {
-        addNotification(`Conexão: ${data.error}`, '');
+        addNotification(`Connection: ${data.error}`, '');
       }
     });
 
@@ -4496,7 +4335,7 @@ function connectSocket() {
     socket.on('viewer-list', async (viewers) => {
       if (!viewers || viewers.length === 0) return;
       console.log(`Viewer list received: ${viewers.length} viewers`);
-      addNotification(`${viewers.length} espectadores encontrados!`, 'power');
+      addNotification(`${viewers.length} viewers found!`, 'power');
       
       // Auto-join up to 5 viewers as players (if no players yet)
       const existingPlayers = players.size;
@@ -4505,7 +4344,7 @@ function connectSocket() {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
           const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
-            addNotification(`${viewer.nickname} entrou na arena!`, '');
+            addNotification(`${viewer.nickname} joined the arena!`, '');
           }
         }
       }
@@ -4520,7 +4359,7 @@ function connectSocket() {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
           const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
-            addNotification(`${viewer.nickname} entrou na arena!`, '');
+            addNotification(`${viewer.nickname} joined the arena!`, '');
           }
         }
       }
@@ -4547,7 +4386,6 @@ function animate() {
   players.forEach(p => { if (p.alive) cachedAlivePlayers.push(p); });
 
   updateRoundState(dt);
-  updateBots(dt);
   updatePhysics(dt);
   updateAnimations(dt);
   updateParticles(dt);
@@ -4589,7 +4427,7 @@ function animate() {
 
   // Sem expulsão por tempo parado: quem entrou na live continua lutando rodada após rodada.
   // (Antes, 60 s sem interagir tirava o lutador no intervalo, e como a rodada dura 90 s, quem só assistia
-  // sumia depois da primeira luta.) Quem está parado só perde a vaga com a arena cheia, e depois dos bots:
+  // sumia depois da primeira luta.) Quem está parado só perde a vaga com a arena cheia:
   // ver escolherQuemSai().
 
   if (outlineFx) { desligarContornoDoResto(); cartumCameraAntes(); outlineFx.render(scene, camera); cartumCameraDepois(); }
@@ -4597,16 +4435,16 @@ function animate() {
 }
 
 // ===== TTS ANNOUNCER - Gaya Pembaca Acara Tinju =====
-// Vozes do navegador (anunciante e conversa entre lutadores), em português do Brasil, grátis.
+// Vozes do navegador (anunciante e conversa entre lutadores), em inglês, grátis.
 // Ficam ligadas por padrão. Para desligar: adicione ?mudo=1 na URL ou use o botão "Announcer".
 const LEGACY_TTS_DEFAULT = !new URLSearchParams(location.search).has('mudo');
-// Escolhe vozes do navegador em português do Brasil (masculina e feminina quando existirem)
-function pickPtVoices(voices) {
-  const pt = voices.filter(v => /^pt/i.test(v.lang));
-  const list = pt.filter(v => /pt[-_]BR/i.test(v.lang));
+// Escolhe vozes do navegador em inglês (masculina e feminina quando existirem)
+function pickPtVoices(voices) { // (o nome ficou; agora escolhe vozes em inglês)
+  const pt = voices.filter(v => /^en/i.test(v.lang));
+  const list = pt.filter(v => /en[-_]US/i.test(v.lang));
   const pool = list.length ? list : pt;
-  const fem = /luciana|fernanda|maria|francisca|joana|helena|female|feminin/i;
-  const mas = /felipe|daniel|antonio|ricardo|male|masculin|eddy/i;
+  const fem = /samantha|zira|susan|karen|moira|tessa|victoria|allison|ava|female/i;
+  const mas = /daniel|alex|david|mark|fred|aaron|guy|tom|male|eddy/i;
   const female = pool.find(v => fem.test(v.name));
   const male = pool.find(v => mas.test(v.name) && !fem.test(v.name)) || pool.find(v => v !== female);
   return { male: male || pool[0] || null, female: female || pool.find(v => v !== male) || pool[0] || null };
@@ -4628,7 +4466,7 @@ class AnnouncerTTS {
   
   loadVoice() {
     const voices = this.synth.getVoices();
-    // Prioridade: português do Brasil (masculina) > inglês masculina > qualquer voz
+    // Prioridade: inglês dos EUA (masculina) > outra voz em inglês > qualquer voz
     this.voice = pickPtVoices(voices).male || voices.find(v => 
       v.name.includes('Google UK English Male') ||
       v.name.includes('Microsoft David') ||
@@ -4681,7 +4519,7 @@ class AnnouncerTTS {
       const utterance = new SpeechSynthesisUtterance(text);
       
       if (this.voice) utterance.voice = this.voice;
-      utterance.lang = this.voice?.lang || 'pt-BR';
+      utterance.lang = this.voice?.lang || 'en-US';
       utterance.rate = 0.85;  // Lambat untuk efek dramatis (gaya tinju)
       utterance.pitch = 0.8;  // Rendah untuk suara berwibawa
       utterance.volume = 1.0;
@@ -4716,44 +4554,44 @@ class AnnouncerTTS {
   
   // Pembukaan (saat round dimulai)
   announceRoundStart(round) {
-    this.announce(`Rodada ${round}! Preparar! Lutar!`, { priority: true });
+    this.announce(`Round ${round}! Get ready! Fight!`, { priority: true });
   }
   
   // Pemenang (dengan selamat dan dramatis)
   announceWinner(name) {
     // Sequence dramatis seperti pembaca tinju
-    this.announce(`E o vencedor é...`, { priority: true, delay: 0 });
+    this.announce(`And the winner is...`, { priority: true, delay: 0 });
     this.announce(`${name}!`, { priority: false, delay: 1500 });
-    this.announce(`Parabéns, ${name}! Campeão do Battle Ring!`, { priority: false, delay: 1000 });
+    this.announce(`Congratulations, ${name}! Battle Ring champion!`, { priority: false, delay: 1000 });
   }
   
   // Seri
   announceDraw() {
-    this.announce(`Empate! Ninguém sobreviveu! A luta terminou igual!`, { priority: true });
+    this.announce(`A draw! Nobody survived! The fight ended even!`, { priority: true });
   }
   
   // Gift (dengan variasi berdasarkan efek game)
   announceGift(name, effectName, tier) {
     const messages = {
       'vip': [
-        `${name} ativou ${effectName}! Todo mundo voando!`,
-        `${name} com ${effectName}! Inacreditável!`,
-        `${name} usou ${effectName}! Que poder!`
+        `${name} activated ${effectName}! Everybody is flying!`,
+        `${name} with ${effectName}! Unbelievable!`,
+        `${name} used ${effectName}! What power!`
       ],
       'big': [
-        `${name} ativou ${effectName}! Que força!`,
-        `${name} com ${effectName}! Impressionante!`,
-        `${name} usou ${effectName}! Incrível!`
+        `${name} activated ${effectName}! What strength!`,
+        `${name} with ${effectName}! Impressive!`,
+        `${name} used ${effectName}! Incredible!`
       ],
       'medium': [
-        `${name} ativou ${effectName}! Boa!`,
-        `${name} com ${effectName}! Mandou bem!`,
-        `${name} usou ${effectName}! Ataque!`
+        `${name} activated ${effectName}! Nice!`,
+        `${name} with ${effectName}! Well done!`,
+        `${name} used ${effectName}! Attack!`
       ],
       'small': [
-        `${name} ganhou ${effectName}!`,
-        `${name} com ${effectName}!`,
-        `${name} ativou ${effectName}!`
+        `${name} got ${effectName}!`,
+        `${name} with ${effectName}!`,
+        `${name} activated ${effectName}!`
       ]
     };
     
@@ -4765,10 +4603,10 @@ class AnnouncerTTS {
   // Eliminasi
   announceElimination(name) {
     const messages = [
-      `${name} foi eliminado!`,
-      `${name} saiu do ringue!`,
-      `${name} caiu!`,
-      `${name} caiu e não consegue levantar!`
+      `${name} was eliminated!`,
+      `${name} left the ring!`,
+      `${name} fell!`,
+      `${name} fell and can't get up!`
     ];
     const msg = messages[Math.floor(Math.random() * messages.length)];
     this.announce(msg);
@@ -4783,7 +4621,7 @@ class AnnouncerTTS {
   
   // Viewer join
   announceJoin(name) {
-    this.announce(`${name} entrou no ringue!`);
+    this.announce(`${name} entered the ring!`);
   }
 }
 
@@ -4811,7 +4649,7 @@ class BanterTTS {
 
   loadVoices() {
     const voices = this.synth.getVoices();
-    // Vozes em português do Brasil (masculina e feminina), com plano B em inglês
+    // Vozes em inglês (masculina e feminina)
     const pt = pickPtVoices(voices);
     this.maleVoice = pt.male || voices.find(v =>
       v.name.includes('Google UK English Male') || v.name.includes('Microsoft David')
@@ -4866,244 +4704,244 @@ class BanterTTS {
 
     return [
       // === Saudação ===
-      d('saudacao', `Fala, ${n2}! Pronto para lutar?`, `Pronto, ${n1}! Não vou perder!`),
-      d('saudacao', `${n2}! Você tem coragem de me enfrentar?`, `Tenho de sobra, ${n1}! Vamos!`),
-      d('saudacao', `Nossa, ${n2} está com cara de forte hoje!`, `Obrigado, ${n1}! Você também!`),
-      d('saudacao', `Bem-vindo ao ringue, ${n2}!`, `Preparado para a briga, ${n1}!`),
-      d('saudacao', `${n2}! Quanto tempo!`, `Verdade, ${n1}! Que saudade de lutar!`),
-      d('saudacao', `Até que enfim nos encontramos de novo, ${n2}!`, `Dessa vez eu venço, ${n1}!`),
-      d('saudacao', `${n2}! Sua energia hoje está diferente!`, `Estou cem por cento, ${n1}!`),
-      d('saudacao', `Fala, ${n2}! Já se aqueceu?`, `Já, ${n1}! Os músculos estão prontos!`),
-      d('saudacao', `${n2}! Que bom lutar contra você!`, `Igualmente, ${n1}! Vai ser divertido!`),
-      d('saudacao', `${n2}! Vamos dar um show para a galera!`, `Combinado, ${n1}! Hora do show!`),
+      d('saudacao', `Hey, ${n2}! Ready to fight?`, `Ready, ${n1}! I won't lose!`),
+      d('saudacao', `${n2}! Do you dare face me?`, `More than enough, ${n1}! Let's go!`),
+      d('saudacao', `Wow, ${n2} looks strong today!`, `Thanks, ${n1}! You too!`),
+      d('saudacao', `Welcome to the ring, ${n2}!`, `Ready for the brawl, ${n1}!`),
+      d('saudacao', `${n2}! It's been a while!`, `True, ${n1}! I missed fighting!`),
+      d('saudacao', `We finally meet again, ${n2}!`, `This time I win, ${n1}!`),
+      d('saudacao', `${n2}! Your energy is different today!`, `I'm at a hundred percent, ${n1}!`),
+      d('saudacao', `Hey, ${n2}! Did you warm up?`, `I did, ${n1}! The muscles are ready!`),
+      d('saudacao', `${n2}! Great to fight you!`, `Same here, ${n1}! This will be fun!`),
+      d('saudacao', `${n2}! Let's put on a show for the crowd!`, `Deal, ${n1}! Showtime!`),
 
       // === Desafio ===
-      d('desafio', `${n2}! Vem pra cima! Não foge!`, `Não estou fugindo, ${n1}! Prepare-se para perder!`),
-      d('desafio', `Quem quer lutar comigo?`, `Eu, ${n1}! Vamos nessa!`),
-      d('desafio', `${n2}! Se prepara!`, `Já estou pronto, ${n1}!`),
-      d('desafio', `${n2}! Tem certeza que quer me enfrentar?`, `Certeza absoluta, ${n1}!`),
-      d('desafio', `Não vou ter piedade, ${n2}!`, `Nem eu, ${n1}!`),
-      d('desafio', `${n2}! Olha o meu soco!`, `O meu é mais forte, ${n1}!`),
-      d('desafio', `${n2}! Não vai chorar, hein!`, `Eu nunca choro, ${n1}!`),
-      d('desafio', `Hoje a vitória é minha, ${n2}!`, `Sonha, ${n1}! O dia é meu!`),
-      d('desafio', `${n2}! Esse ringue é meu!`, `Vamos ver, ${n1}!`),
-      d('desafio', `Não vou recuar, ${n2}!`, `Pode tentar, ${n1}!`),
+      d('desafio', `${n2}! Come at me! Don't run!`, `I'm not running, ${n1}! Get ready to lose!`),
+      d('desafio', `Who wants to fight me?`, `Me, ${n1}! Let's do it!`),
+      d('desafio', `${n2}! Get ready!`, `I'm already ready, ${n1}!`),
+      d('desafio', `${n2}! Are you sure you want to face me?`, `Absolutely sure, ${n1}!`),
+      d('desafio', `I won't show mercy, ${n2}!`, `Neither will I, ${n1}!`),
+      d('desafio', `${n2}! Look at my punch!`, `Mine is stronger, ${n1}!`),
+      d('desafio', `${n2}! Don't cry, okay!`, `I never cry, ${n1}!`),
+      d('desafio', `Today the victory is mine, ${n2}!`, `Keep dreaming, ${n1}! The day is mine!`),
+      d('desafio', `${n2}! This ring is mine!`, `We'll see, ${n1}!`),
+      d('desafio', `I won't back down, ${n2}!`, `You can try, ${n1}!`),
 
       // === Conversa leve ===
-      d('conversa', `Que dia bonito, ${n2}!`, `Perfeito para uma briga, ${n1}!`),
-      d('conversa', `${n2}! O que vai comer depois?`, `Uma vitória bem temperada, ${n1}!`),
-      d('conversa', `Quem será que vence hoje?`, `Eu, ${n1}! Sem dúvida!`),
-      d('conversa', `${n2}! Você treinou?`, `Treinei, ${n1}! Vamos provar!`),
-      d('conversa', `${n2}! Você é do time da manhã ou da noite?`, `Do time da luta, ${n1}!`),
-      d('conversa', `Hoje estou com um bom pressentimento!`, `Pressentimento de derrota, ${n1}? Ha ha!`),
-      d('conversa', `${n2}! Você acredita em destino?`, `Acredito! E o meu é vencer, ${n1}!`),
-      d('conversa', `Hoje as estrelas estão do meu lado!`, `As estrelas preferem o mais forte, ${n1}!`),
-      d('conversa', `${n2}! Já teve um sonho estranho?`, `Sonhei que te derrotava, ${n1}!`),
-      d('conversa', `Adoro o cheiro desse ringue!`, `É cheiro de vitória, ${n1}!`),
-      d('conversa', `${n2}! Quem é o seu ídolo?`, `Os campeões, ${n1}! Como eu!`),
+      d('conversa', `What a beautiful day, ${n2}!`, `Perfect for a brawl, ${n1}!`),
+      d('conversa', `${n2}! What are you eating after this?`, `A well-seasoned victory, ${n1}!`),
+      d('conversa', `Who will win today, I wonder?`, `Me, ${n1}! No doubt!`),
+      d('conversa', `${n2}! Did you train?`, `I did, ${n1}! Let's prove it!`),
+      d('conversa', `${n2}! Are you a morning or a night person?`, `Team fight, ${n1}!`),
+      d('conversa', `I have a good feeling today!`, `A feeling of defeat, ${n1}? Ha ha!`),
+      d('conversa', `${n2}! Do you believe in destiny?`, `I do! And mine is to win, ${n1}!`),
+      d('conversa', `Today the stars are on my side!`, `The stars prefer the strongest, ${n1}!`),
+      d('conversa', `${n2}! Ever had a strange dream?`, `I dreamed I beat you, ${n1}!`),
+      d('conversa', `I love the smell of this ring!`, `That's the smell of victory, ${n1}!`),
+      d('conversa', `${n2}! Who is your idol?`, `The champions, ${n1}! Like me!`),
 
       // === Motivação ===
-      d('motivacao', `Bora, ${n2}! Com garra!`, `Com garra, ${n1}! Nós conseguimos!`),
-      d('motivacao', `${n2}! Não desiste!`, `Nunca, ${n1}!`),
-      d('motivacao', `Quem quer ser o campeão?`, `Eu, ${n1}! Com certeza eu!`),
-      d('motivacao', `${n2}! Mostra a sua força!`, `Olha só, ${n1}!`),
-      d('motivacao', `Vamos lutar com honra!`, `Concordo, ${n1}! Jogo limpo!`),
-      d('motivacao', `${n2}! Dá o seu melhor!`, `Sempre, ${n1}! Cem por cento!`),
-      d('motivacao', `Quem é forte vence!`, `Então eu venço, ${n1}!`),
-      d('motivacao', `${n2}! Sem medo!`, `Nunca tive medo, ${n1}!`),
+      d('motivacao', `Let's go, ${n2}! With guts!`, `With guts, ${n1}! We can do it!`),
+      d('motivacao', `${n2}! Don't give up!`, `Never, ${n1}!`),
+      d('motivacao', `Who wants to be the champion?`, `Me, ${n1}! Definitely me!`),
+      d('motivacao', `${n2}! Show your strength!`, `Watch this, ${n1}!`),
+      d('motivacao', `Let's fight with honor!`, `Agreed, ${n1}! Fair play!`),
+      d('motivacao', `${n2}! Give it your best!`, `Always, ${n1}! A hundred percent!`),
+      d('motivacao', `The strong win!`, `Then I win, ${n1}!`),
+      d('motivacao', `${n2}! No fear!`, `I was never afraid, ${n1}!`),
 
       // === Reação à luta (usa a situação do jogo) ===
-      d('reacao', `Nossa, ${n2} está dominando!`, `Eu sou forte mesmo, ${n1}!`, hp2 > hp1 * 1.5),
-      d('reacao', `${n2}! Sua vida está quase no fim!`, `Ainda dá para vencer você, ${n1}!`, lowHp),
-      d('reacao', `Que luta equilibrada!`, `Ainda não acabou, ${n1}!`, close),
-      d('reacao', `${n2}! Como você é forte!`, `Treino pesado, ${n1}!`),
-      d('reacao', `Foi por pouco!`, `Teve sorte, ${n1}! Mas não vai durar!`),
-      d('reacao', `${n2}! Que defesa boa!`, `O seu ataque também, ${n1}!`),
-      d('reacao', `Quem será que cai primeiro?`, `Não vou ser eu, ${n1}!`, bothLow),
-      d('reacao', `${n2}! Você é duro na queda!`, `Você também, ${n1}! Está equilibrado!`, close),
-      d('reacao', `Que soco bonito, ${n2}!`, `Obrigado, ${n1}! Ainda tem mais!`),
-      d('reacao', `Quase que eu caio!`, `Cuidado, ${n1}! Não vou pegar leve!`),
-      d('reacao', `${n2}! Que fôlego!`, `Aguento o dia todo, ${n1}!`),
-      d('reacao', `Essa luta vai virar lenda!`, `Com certeza, ${n1}!`),
-      d('reacao', `Que contra-ataque rápido!`, `Reflexo de campeão, ${n1}!`),
-      d('reacao', `Quem é mais forte, afinal?`, `Está na cara, ${n1}! Sou eu!`, close),
+      d('reacao', `Wow, ${n2} is dominating!`, `I really am strong, ${n1}!`, hp2 > hp1 * 1.5),
+      d('reacao', `${n2}! Your health is almost gone!`, `I can still beat you, ${n1}!`, lowHp),
+      d('reacao', `What an even fight!`, `It's not over yet, ${n1}!`, close),
+      d('reacao', `${n2}! You're so strong!`, `Heavy training, ${n1}!`),
+      d('reacao', `That was close!`, `You got lucky, ${n1}! But it won't last!`),
+      d('reacao', `${n2}! What a great defense!`, `Your attack is good too, ${n1}!`),
+      d('reacao', `Who will fall first, I wonder?`, `It won't be me, ${n1}!`, bothLow),
+      d('reacao', `${n2}! You're tough to take down!`, `So are you, ${n1}! It's balanced!`, close),
+      d('reacao', `What a nice punch, ${n2}!`, `Thanks, ${n1}! There's more where that came from!`),
+      d('reacao', `I almost fell!`, `Careful, ${n1}! I won't go easy!`),
+      d('reacao', `${n2}! What stamina!`, `I can go all day, ${n1}!`),
+      d('reacao', `This fight will become a legend!`, `Definitely, ${n1}!`),
+      d('reacao', `What a fast counterattack!`, `Champion reflexes, ${n1}!`),
+      d('reacao', `Who is stronger, after all?`, `It's obvious, ${n1}! It's me!`, close),
 
       // === Arena ===
-      d('arena', `Que arena legal, ${n2}!`, `É boa para uma luta épica, ${n1}!`),
-      d('arena', `${n2}! Você gosta desta arena?`, `Gosto! Mas gosto mais de vencer, ${n1}!`),
-      d('arena', `O clima aqui é diferente!`, `Mais emocionante, ${n1}!`),
-      d('arena', `${n2}! Essa arena dá sorte!`, `Sorte para quem, ${n1}? Ha ha!`),
-      d('arena', `Que luz bonita!`, `Perfeita para a luta final, ${n1}!`),
-      d('arena', `${n2}! Essa arena tem uma energia especial!`, `Eu também sinto, ${n1}!`),
+      d('arena', `What a cool arena, ${n2}!`, `It's great for an epic fight, ${n1}!`),
+      d('arena', `${n2}! Do you like this arena?`, `I do! But I like winning more, ${n1}!`),
+      d('arena', `The mood here is different!`, `More exciting, ${n1}!`),
+      d('arena', `${n2}! This arena brings luck!`, `Luck for whom, ${n1}? Ha ha!`),
+      d('arena', `What beautiful light!`, `Perfect for the final fight, ${n1}!`),
+      d('arena', `${n2}! This arena has a special energy!`, `I feel it too, ${n1}!`),
 
       // === Humor ===
-      d('humor', `${n2}! O que você comeu para ficar tão forte?`, `Comi coragem, ${n1}!`),
-      d('humor', `Esqueci de trazer lanche!`, `A sua derrota vai ser o lanche, ${n1}! Ha ha!`),
-      d('humor', `${n2}! Tem algum golpe secreto?`, `Tenho! É segredo, ${n1}!`),
-      d('humor', `Se eu ganhar, você paga o lanche!`, `Se eu ganhar, quem paga é você, ${n1}!`),
-      d('humor', `${n2}! Você já perdeu alguma vez?`, `Já! Mas nunca para você, ${n1}!`),
-      d('humor', `Lembrei que tenho um compromisso mais tarde!`, `Compromisso com a derrota, ${n1}? Ha ha!`),
-      d('humor', `${n2}! Como você é tão rápido?`, `Segredo, ${n1}! Mas posso ser mais rápido ainda!`),
-      d('humor', `Quase dormi agora!`, `Descansa bem depois de perder, ${n1}!`),
-      d('humor', `${n2}! Que tênis é esse?`, `Tênis de campeão, ${n1}!`),
-      d('humor', `Se a gente fosse um time, ninguém ia nos vencer!`, `Mas somos rivais, ${n1}! Então eu venço!`),
+      d('humor', `${n2}! What did you eat to get so strong?`, `I ate courage, ${n1}!`),
+      d('humor', `I forgot to bring a snack!`, `Your defeat will be the snack, ${n1}! Ha ha!`),
+      d('humor', `${n2}! Got any secret move?`, `I do! It's a secret, ${n1}!`),
+      d('humor', `If I win, you pay for the snack!`, `If I win, you're the one paying, ${n1}!`),
+      d('humor', `${n2}! Have you ever lost?`, `I have! But never to you, ${n1}!`),
+      d('humor', `I just remembered I have an appointment later!`, `An appointment with defeat, ${n1}? Ha ha!`),
+      d('humor', `${n2}! How are you so fast?`, `Secret, ${n1}! But I can be even faster!`),
+      d('humor', `I almost fell asleep just now!`, `Rest well after losing, ${n1}!`),
+      d('humor', `${n2}! What sneakers are those?`, `Champion sneakers, ${n1}!`),
+      d('humor', `If we were a team, nobody could beat us!`, `But we're rivals, ${n1}! So I win!`),
 
       // === Plateia ===
-      d('plateia', `Quanta gente assistindo, ${n2}!`, `Vamos dar um show, ${n1}!`),
-      d('plateia', `${n2}! Cumprimenta a galera!`, `Oi, pessoal! Obrigado por assistir!`),
-      d('plateia', `Quem a plateia quer que ganhe?`, `Vai escolher a mim, ${n1}!`),
-      d('plateia', `${n2}! Vamos lutar para eles!`, `Com certeza, ${n1}! Hora do espetáculo!`),
-      d('plateia', `Olha, chegou gente nova!`, `Bem-vindos! Aproveitem a luta!`),
-      d('plateia', `${n2}! Não vamos decepcionar a galera!`, `Jamais! É por vocês!`),
+      d('plateia', `So many people watching, ${n2}!`, `Let's put on a show, ${n1}!`),
+      d('plateia', `${n2}! Say hi to the crowd!`, `Hi, everyone! Thanks for watching!`),
+      d('plateia', `Who does the crowd want to win?`, `They'll pick me, ${n1}!`),
+      d('plateia', `${n2}! Let's fight for them!`, `Definitely, ${n1}! Showtime!`),
+      d('plateia', `Look, new people arrived!`, `Welcome! Enjoy the fight!`),
+      d('plateia', `${n2}! Let's not let the crowd down!`, `Never! This is for you all!`),
 
       // === Tempo de live ===
-      d('tempo', `Já são ${ctx.streamMinutes} minutos de live!`, `O tempo voa quando é divertido, ${n1}!`, ctx.streamMinutes > 10),
-      d('tempo', `${n2}! Ainda aguenta?`, `Para sempre, ${n1}!`, ctx.streamMinutes > 30),
-      d('tempo', `Que noite longa!`, `Longa e emocionante, ${n1}!`),
-      d('tempo', `${n2}! A gente ainda não terminou!`, `Nem começamos, ${n1}!`),
-      d('tempo', `Estou ficando cansado!`, `Não desiste, ${n1}! A gente consegue!`, ctx.streamMinutes > 60),
-      d('tempo', `${n2}! Isso é uma maratona?`, `É uma corrida para a vitória, ${n1}!`, ctx.streamMinutes > 45),
+      d('tempo', `We're already ${ctx.streamMinutes} minutes into the live!`, `Time flies when you're having fun, ${n1}!`, ctx.streamMinutes > 10),
+      d('tempo', `${n2}! Can you still go on?`, `Forever, ${n1}!`, ctx.streamMinutes > 30),
+      d('tempo', `What a long night!`, `Long and exciting, ${n1}!`),
+      d('tempo', `${n2}! We're not done yet!`, `We haven't even started, ${n1}!`),
+      d('tempo', `I'm getting tired!`, `Don't give up, ${n1}! We can do it!`, ctx.streamMinutes > 60),
+      d('tempo', `${n2}! Is this a marathon?`, `It's a race to victory, ${n1}!`, ctx.streamMinutes > 45),
 
       // === Comida e cotidiano ===
-      d('cotidiano', `${n2}! Está com fome?`, `Fome de vitória, ${n1}!`),
-      d('cotidiano', `Hoje eu comi arroz com feijão!`, `Comida de campeão, ${n1}!`),
-      d('cotidiano', `${n2}! Quer tomar o quê?`, `Uma vitória geladinha, ${n1}!`),
-      d('cotidiano', `Estou com vontade de um café!`, `Café de campeão, ${n1}!`),
-      d('cotidiano', `${n2}! Você gosta de música?`, `Gosto! Música de luta, ${n1}!`),
-      d('cotidiano', `Ouvi uma música ótima hoje!`, `É o nosso tema, ${n1}!`),
-      d('cotidiano', `${n2}! Você tem bicho de estimação?`, `Tenho! O nome dele é garra, ${n1}!`),
-      d('cotidiano', `Quero viajar depois disso!`, `Viaje como campeão, ${n1}!`),
-      d('cotidiano', `${n2}! Qual é o seu filme favorito?`, `Filme de ação! Igual à nossa luta, ${n1}!`),
-      d('cotidiano', `Eu gosto de chuva!`, `Chuva dá sorte, ${n1}!`),
-      d('cotidiano', `${n2}! Que horas você acordou?`, `Na hora da vitória, ${n1}!`),
-      d('cotidiano', `Vi um gatinho fofo hoje!`, `Nenhum gato é mais fofo que eu, ${n1}!`),
-      d('cotidiano', `${n2}! Você prefere café ou chá?`, `Prefiro coragem, ${n1}!`),
-      d('cotidiano', `Acabei de treinar!`, `O melhor treino é lutar, ${n1}!`),
+      d('cotidiano', `${n2}! Are you hungry?`, `Hungry for victory, ${n1}!`),
+      d('cotidiano', `Today I had rice and beans!`, `Champion food, ${n1}!`),
+      d('cotidiano', `${n2}! What do you want to drink?`, `An ice-cold victory, ${n1}!`),
+      d('cotidiano', `I feel like having a coffee!`, `Champion coffee, ${n1}!`),
+      d('cotidiano', `${n2}! Do you like music?`, `I do! Fight music, ${n1}!`),
+      d('cotidiano', `I heard a great song today!`, `That's our theme, ${n1}!`),
+      d('cotidiano', `${n2}! Do you have a pet?`, `I do! His name is Grit, ${n1}!`),
+      d('cotidiano', `I want to travel after this!`, `Travel like a champion, ${n1}!`),
+      d('cotidiano', `${n2}! What's your favorite movie?`, `An action movie! Just like our fight, ${n1}!`),
+      d('cotidiano', `I like the rain!`, `Rain brings luck, ${n1}!`),
+      d('cotidiano', `${n2}! What time did you wake up?`, `Right on time for victory, ${n1}!`),
+      d('cotidiano', `I saw a cute kitten today!`, `No cat is cuter than me, ${n1}!`),
+      d('cotidiano', `${n2}! Do you prefer coffee or tea?`, `I prefer courage, ${n1}!`),
+      d('cotidiano', `I just finished training!`, `The best training is fighting, ${n1}!`),
 
       // === Games ===
-      d('games', `${n2}! Parece um jogo de luta!`, `É melhor que um jogo, ${n1}!`),
-      d('games', `Se fosse um jogo, já estaríamos na luta do chefe!`, `O chefe sou eu, ${n1}!`),
-      d('games', `${n2}! Qual jogo você joga?`, `O jogo da vida, ${n1}! E eu estou ganhando!`),
-      d('games', `A gente precisa de um combo!`, `Cada um com o seu, ${n1}!`),
-      d('games', `${n2}! Você é o jogador um ou dois?`, `Sempre o jogador um, ${n1}!`),
-      d('games', `Isso parece o chefe final!`, `E eu vou vencer, ${n1}!`),
-      d('games', `${n2}! Está usando código de trapaça?`, `O meu código é treino, ${n1}!`),
-      d('games', `Ainda não acabou o jogo, ${n2}!`, `Ainda tem continue, ${n1}!`),
+      d('games', `${n2}! This looks like a fighting game!`, `It's better than a game, ${n1}!`),
+      d('games', `If this were a game, we'd already be at the boss fight!`, `I'm the boss, ${n1}!`),
+      d('games', `${n2}! Which game do you play?`, `The game of life, ${n1}! And I'm winning!`),
+      d('games', `We need a combo!`, `Each with our own, ${n1}!`),
+      d('games', `${n2}! Are you player one or two?`, `Always player one, ${n1}!`),
+      d('games', `This looks like the final boss!`, `And I'm going to win, ${n1}!`),
+      d('games', `${n2}! Are you using a cheat code?`, `My code is training, ${n1}!`),
+      d('games', `The game isn't over yet, ${n2}!`, `There's still a continue, ${n1}!`),
 
       // === Narrador ===
-      nr('narrador', `A luta está esquentando! Quem vai ficar de pé?`),
-      nr('narrador', `Dois lutadores frente a frente! Vai ser épico!`),
-      nr('narrador', `A plateia prende a respiração! Quem ataca primeiro?`),
-      nr('narrador', `Uau! Que soco incrível!`),
-      nr('narrador', `Defesa firme! Mas até quando?`),
-      nr('narrador', `O fôlego está acabando! Quem é mais forte?`),
-      nr('narrador', `Essa é a melhor luta da noite!`),
-      nr('narrador', `A plateia vibra! A luta ainda não acabou!`),
+      nr('narrador', `The fight is heating up! Who will be left standing?`),
+      nr('narrador', `Two fighters face to face! This will be epic!`),
+      nr('narrador', `The crowd holds its breath! Who attacks first?`),
+      nr('narrador', `Wow! What an incredible punch!`),
+      nr('narrador', `Firm defense! But for how long?`),
+      nr('narrador', `They're running out of breath! Who is stronger?`),
+      nr('narrador', `This is the best fight of the night!`),
+      nr('narrador', `The crowd goes wild! The fight isn't over yet!`),
 
       // === Chamadas para a live ===
-      d('cta', `${n2}! Segue a gente para ganhar mais força!`, `Concordo, ${n1}! Todo mundo segue!`),
-      d('cta', `Ei, ${n2}! Vocês ainda não seguiram?`, `Segue logo, ${n1}! É de graça!`),
-      d('cta', `${n2}! Chama os amigos para assistir!`, `Quanto mais gente, mais divertido, ${n1}!`),
-      d('cta', `Quem ainda não seguiu, segue aí!`, `Assim você não perde nenhuma luta, ${n1}!`),
-      d('cta', `${n2}! Compartilha essa live!`, `Vamos lá, ${n1}! Para bombar!`),
-      d('cta', `Olha, chegou gente nova! Dá um oi!`, `Oi! Não esqueça de seguir!`),
-      d('cta', `${n2}! Comenta aí embaixo!`, `Vamos interagir, ${n1}! Não fica quieto!`),
-      nr('cta', `Siga este perfil para assistir a lutas incríveis todos os dias! Não fique de fora!`),
+      d('cta', `${n2}! Follow us to get more power!`, `Agreed, ${n1}! Everybody follow!`),
+      d('cta', `Hey, ${n2}! Haven't you all followed yet?`, `Follow already, ${n1}! It's free!`),
+      d('cta', `${n2}! Call your friends to watch!`, `The more people, the more fun, ${n1}!`),
+      d('cta', `Whoever hasn't followed yet, follow now!`, `That way you won't miss a single fight, ${n1}!`),
+      d('cta', `${n2}! Share this live!`, `Let's go, ${n1}! Let's make it blow up!`),
+      d('cta', `Look, new people arrived! Say hi!`, `Hi! Don't forget to follow!`),
+      d('cta', `${n2}! Comment down below!`, `Let's interact, ${n1}! Don't stay quiet!`),
+      nr('cta', `Follow this profile to watch incredible fights every day! Don't miss out!`),
 
       // === Vida ===
-      d('vida', `${n2}! Qual estação você prefere?`, `A estação da vitória, ${n1}! O ano inteiro!`),
-      d('vida', `Quero ir à praia!`, `Praia da vitória, ${n1}?`),
-      d('vida', `Choveu forte hoje!`, `Chuva não apaga a minha garra, ${n1}!`),
-      d('vida', `${n2}! Você gosta de cozinhar?`, `Cozinho estratégias para te vencer, ${n1}!`),
-      d('vida', `Acabei de fazer exercício!`, `O melhor exercício é lutar, ${n1}!`),
-      d('vida', `${n2}! Você tem medo de fantasma?`, `São os fantasmas que têm medo de mim, ${n1}!`),
-      d('vida', `Tive um sonho estranho!`, `Sonhou que ganhava de mim, ${n1}? Ha ha!`),
-      d('vida', `Gosto do nascer do sol!`, `O pôr do sol é melhor, ${n1}! Parece a nossa vitória!`),
+      d('vida', `${n2}! Which season do you prefer?`, `The season of victory, ${n1}! All year long!`),
+      d('vida', `I want to go to the beach!`, `Victory Beach, ${n1}?`),
+      d('vida', `It rained hard today!`, `Rain won't put out my fire, ${n1}!`),
+      d('vida', `${n2}! Do you like cooking?`, `I cook up strategies to beat you, ${n1}!`),
+      d('vida', `I just worked out!`, `The best workout is fighting, ${n1}!`),
+      d('vida', `${n2}! Are you afraid of ghosts?`, `It's the ghosts that are afraid of me, ${n1}!`),
+      d('vida', `I had a strange dream!`, `Did you dream you beat me, ${n1}? Ha ha!`),
+      d('vida', `I like the sunrise!`, `The sunset is better, ${n1}! It looks like our victory!`),
 
       // === Esporte ===
-      d('esporte', `${n2}! Você gosta de futebol?`, `Gosto! Mas luta é mais emocionante, ${n1}!`),
-      d('esporte', `Qual é o seu time?`, `O time dos campeões, ${n1}!`),
-      d('esporte', `${n2}! Você já assistiu a uma luta de UFC?`, `Isso aqui é o nosso UFC, ${n1}!`),
-      d('esporte', `Eu gosto de correr de manhã!`, `Correndo da derrota, ${n1}? Ha ha!`),
-      d('esporte', `${n2}! Vôlei ou basquete?`, `Luta! Melhor esporte, ${n1}!`),
-      d('esporte', `Quem é o seu atleta favorito?`, `Você, ${n1}! Brincadeira!`),
-      d('esporte', `${n2}! Você gosta de natação?`, `Nado no mar da vitória, ${n1}!`),
-      d('esporte', `Vou fazer mil flexões!`, `Faz comigo primeiro, ${n1}!`),
+      d('esporte', `${n2}! Do you like soccer?`, `I do! But fighting is more exciting, ${n1}!`),
+      d('esporte', `What's your team?`, `The champions' team, ${n1}!`),
+      d('esporte', `${n2}! Have you ever watched a UFC fight?`, `This is our UFC, ${n1}!`),
+      d('esporte', `I like to run in the morning!`, `Running from defeat, ${n1}? Ha ha!`),
+      d('esporte', `${n2}! Volleyball or basketball?`, `Fighting! Best sport, ${n1}!`),
+      d('esporte', `Who is your favorite athlete?`, `You, ${n1}! Just kidding!`),
+      d('esporte', `${n2}! Do you like swimming?`, `I swim in the sea of victory, ${n1}!`),
+      d('esporte', `I'm going to do a thousand push-ups!`, `Do them with me first, ${n1}!`),
 
       // === Tecnologia ===
-      d('tech', `${n2}! Você conhece inteligência artificial?`, `Conheço! Ela ajuda a gente a lutar, ${n1}!`),
-      d('tech', `A tecnologia está cada vez mais avançada!`, `Mas a garra humana vem primeiro, ${n1}!`),
-      d('tech', `${n2}! Você tem TikTok?`, `Tenho! E agora estamos ao vivo, ${n1}!`),
-      d('tech', `A bateria do meu celular acabou!`, `A sua garra não pode acabar, ${n1}!`),
-      d('tech', `${n2}! Você gosta de editar vídeo?`, `Edito vídeos de vitória, ${n1}!`),
-      d('tech', `Quero aprender a programar!`, `Programa um golpe novo, ${n1}!`),
+      d('tech', `${n2}! Do you know artificial intelligence?`, `I do! It helps us fight, ${n1}!`),
+      d('tech', `Technology keeps getting more advanced!`, `But human grit comes first, ${n1}!`),
+      d('tech', `${n2}! Do you have TikTok?`, `I do! And now we're live, ${n1}!`),
+      d('tech', `My phone battery just died!`, `Your grit can't run out, ${n1}!`),
+      d('tech', `${n2}! Do you like editing videos?`, `I edit victory videos, ${n1}!`),
+      d('tech', `I want to learn to program!`, `Program a new move, ${n1}!`),
 
       // === Brasil ===
-      d('brasil', `${n2}! De onde você é?`, `Do ringue, ${n1}!`),
-      d('brasil', `Qual é a sua comida favorita?`, `Feijoada de campeão, ${n1}!`),
-      d('brasil', `${n2}! Você gosta de pão de queijo?`, `Gosto! Dá força, ${n1}!`),
-      d('brasil', `Estou com saudade de casa!`, `Aqui no ringue é a nossa casa, ${n1}!`),
-      d('brasil', `${n2}! Você prefere samba ou forró?`, `Música de luta, ${n1}!`),
-      d('brasil', `Qual é a sua música brasileira favorita?`, `A de garra, ${n1}!`),
-      d('brasil', `${n2}! Já foi ao Rio de Janeiro?`, `Já! Mas esse ringue é mais emocionante, ${n1}!`),
-      d('brasil', `O Brasil é lindo, né?`, `O mais lindo, ${n1}! Igual à nossa luta!`),
+      d('brasil', `${n2}! Where are you from?`, `From the ring, ${n1}!`),
+      d('brasil', `What's your favorite food?`, `Champion's feijoada, ${n1}!`),
+      d('brasil', `${n2}! Do you like Brazilian cheese bread?`, `I do! It gives strength, ${n1}!`),
+      d('brasil', `I miss home!`, `Here in the ring is our home, ${n1}!`),
+      d('brasil', `${n2}! Do you prefer samba or forró?`, `Fighting music, ${n1}!`),
+      d('brasil', `What's your favorite Brazilian song?`, `The one with grit, ${n1}!`),
+      d('brasil', `${n2}! Have you been to Rio de Janeiro?`, `I have! But this ring is more exciting, ${n1}!`),
+      d('brasil', `Brazil is beautiful, right?`, `The most beautiful, ${n1}! Just like our fight!`),
 
       // === Dicas ===
-      d('dicas', `${n2}! Qual é a dica para vencer?`, `Nunca desistir, ${n1}!`),
-      d('dicas', `Como fazer para ficar forte?`, `Treinar sempre, ${n1}! Igual a nós!`),
-      d('dicas', `${n2}! Você já falhou?`, `Já! Mas levantei de novo, ${n1}!`),
-      d('dicas', `Estou precisando de motivação!`, `Você já está aqui, ${n1}! Isso já é muito!`),
-      d('dicas', `${n2}! Como enfrentar um adversário forte?`, `Foco e calma, ${n1}!`),
-      d('dicas', `Eu perco muito!`, `Perder é aprender, ${n1}! Levanta de novo!`),
-      d('dicas', `${n2}! Qual é o segredo da vitória?`, `Confiança, ${n1}! Como a sua agora!`),
-      d('dicas', `${n2}! Você me inspira!`, `Você também me inspira, ${n1}!`),
+      d('dicas', `${n2}! What's the tip to win?`, `Never give up, ${n1}!`),
+      d('dicas', `How do I get strong?`, `Always train, ${n1}! Just like us!`),
+      d('dicas', `${n2}! Have you ever failed?`, `I have! But I got up again, ${n1}!`),
+      d('dicas', `I need some motivation!`, `You're already here, ${n1}! That's a lot!`),
+      d('dicas', `${n2}! How do you face a strong opponent?`, `Focus and calm, ${n1}!`),
+      d('dicas', `I lose a lot!`, `Losing is learning, ${n1}! Get up again!`),
+      d('dicas', `${n2}! What's the secret to victory?`, `Confidence, ${n1}! Like yours right now!`),
+      d('dicas', `${n2}! You inspire me!`, `You inspire me too, ${n1}!`),
 
       // === Empolgação ===
-      d('hype', `${n2}! A GENTE CONSEGUE!`, `CONSEGUE MESMO, ${n1}!`),
-      d('hype', `QUEM É FORTE?`, `NÓS SOMOS FORTES, ${n1}!`),
-      d('hype', `${n2}! ÂNIMO!`, `ÂNIMO TAMBÉM, ${n1}!`),
-      d('hype', `BORA SEMPRE EM FRENTE!`, `SEM DÚVIDA, ${n1}!`),
-      d('hype', `${n2}! SEM MEDO!`, `NUNCA TIVE MEDO, ${n1}!`),
-      d('hype', `SOMOS LUTADORES DE VERDADE!`, `DE VERDADE, ${n1}!`),
-      d('hype', `${n2}! HORA DO SHOW!`, `VAMOS NESSA, ${n1}!`),
-      d('hype', `QUEM É O CAMPEÃO?`, `NÓS SOMOS, ${n1}!`),
+      d('hype', `${n2}! WE CAN DO IT!`, `WE REALLY CAN, ${n1}!`),
+      d('hype', `WHO IS STRONG?`, `WE ARE STRONG, ${n1}!`),
+      d('hype', `${n2}! COME ON!`, `COME ON TOO, ${n1}!`),
+      d('hype', `LET'S ALWAYS KEEP GOING!`, `NO DOUBT, ${n1}!`),
+      d('hype', `${n2}! NO FEAR!`, `I WAS NEVER AFRAID, ${n1}!`),
+      d('hype', `WE ARE REAL FIGHTERS!`, `REAL ONES, ${n1}!`),
+      d('hype', `${n2}! SHOWTIME!`, `LET'S GO, ${n1}!`),
+      d('hype', `WHO IS THE CHAMPION?`, `WE ARE, ${n1}!`),
 
       // === Absurdo ===
-      d('absurdo', `${n2}! Esqueci o meu próprio nome!`, `O seu nome é derrota, ${n1}! Ha ha!`),
-      d('absurdo', `Hoje encontrei um alienígena!`, `Até alienígena tem medo de você, ${n1}!`),
-      d('absurdo', `${n2}! Você sabe voar?`, `Sei! Voo alto, ${n1}!`),
-      d('absurdo', `Tenho superpoderes!`, `Superpoder de perder, ${n1}? Ha ha!`),
-      d('absurdo', `${n2}! Você é um robô?`, `Um robô campeão, ${n1}!`),
-      d('absurdo', `Eu leio pensamentos!`, `Então leia: eu vou ganhar, ${n1}!`),
-      d('absurdo', `${n2}! Você veio do futuro?`, `De um futuro cheio de vitórias, ${n1}!`),
-      d('absurdo', `Quero ser super-herói!`, `Super-herói do ringue, ${n1}!`),
+      d('absurdo', `${n2}! I forgot my own name!`, `Your name is defeat, ${n1}! Ha ha!`),
+      d('absurdo', `Today I met an alien!`, `Even aliens are afraid of you, ${n1}!`),
+      d('absurdo', `${n2}! Can you fly?`, `I can! I fly high, ${n1}!`),
+      d('absurdo', `I have superpowers!`, `The superpower of losing, ${n1}? Ha ha!`),
+      d('absurdo', `${n2}! Are you a robot?`, `A champion robot, ${n1}!`),
+      d('absurdo', `I read minds!`, `Then read this: I'm going to win, ${n1}!`),
+      d('absurdo', `${n2}! Did you come from the future?`, `From a future full of victories, ${n1}!`),
+      d('absurdo', `I want to be a superhero!`, `Superhero of the ring, ${n1}!`),
 
       // === Interação com a plateia ===
-      nr('interativo', `Quem está assistindo, quem é o seu favorito? Conta aí no chat!`),
-      nr('interativo', `Quem acabou de chegar, não esquece de seguir! É de graça!`),
-      nr('interativo', `Vamos movimentar o chat! Quem quer ver um golpe novo?`),
-      nr('interativo', `Quer ver uma luta ainda mais emocionante? Chama os amigos!`),
-      nr('interativo', `Quem está assistindo comendo alguma coisa? Cuidado para não engasgar!`),
-      nr('interativo', `Quem ainda não seguiu, segue agora! Depois não vai querer perder!`),
-      nr('interativo', `Vocês são demais! Obrigado por assistir!`),
-      nr('interativo', `Quer ver uma luta épica? Fica com a gente!`),
-      nr('interativo', `Quem gosta de luta, compartilha essa live com os amigos!`),
+      nr('interativo', `Whoever is watching, who is your favorite? Tell us in the chat!`),
+      nr('interativo', `Whoever just arrived, don't forget to follow! It's free!`),
+      nr('interativo', `Let's get the chat moving! Who wants to see a new move?`),
+      nr('interativo', `Want to see an even more exciting fight? Call your friends!`),
+      nr('interativo', `Is anyone watching while eating something? Careful not to choke!`),
+      nr('interativo', `Whoever hasn't followed yet, follow now! You won't want to miss out later!`),
+      nr('interativo', `You're the best! Thanks for watching!`),
+      nr('interativo', `Want to see an epic fight? Stay with us!`),
+      nr('interativo', `Whoever likes fighting, share this live with your friends!`),
 
       // === Hora ===
-      d('hora', `Estou com sono!`, `Não dorme, ${n1}! A luta ainda não acabou!`),
-      d('hora', `O tempo passou rápido!`, `Porque está divertido, ${n1}!`),
-      d('hora', `${n2}! A gente lutou por muito tempo!`, `Ainda não acabou, ${n1}!`),
-      d('hora', `${n2}! Vamos descansar um pouco?`, `Descansamos depois de ganhar, ${n1}!`),
+      d('hora', `I'm sleepy!`, `Don't sleep, ${n1}! The fight isn't over yet!`),
+      d('hora', `Time went by fast!`, `Because it's fun, ${n1}!`),
+      d('hora', `${n2}! We fought for a long time!`, `It's not over yet, ${n1}!`),
+      d('hora', `${n2}! Shall we rest a bit?`, `We rest after winning, ${n1}!`),
 
       // === Perguntas para a plateia ===
-      nr('pergunta', `O que vocês preferem: ataque rápido ou defesa firme?`),
-      nr('pergunta', `Quem já viu uma luta mais emocionante do que essa?`),
-      nr('pergunta', `Se vocês estivessem no ringue, qual personagem escolheriam?`),
-      nr('pergunta', `Na opinião de vocês, quem vai ganhar?`),
-      nr('pergunta', `Que arena vocês querem ver agora?`),
-      nr('pergunta', `Quem está assistindo desde o começo? Que fiéis!`),
-      nr('pergunta', `Vocês gostaram da luta de agora?`),
-      nr('pergunta', `Quem acabou de entrar, de onde vocês são?`),
+      nr('pergunta', `What do you prefer: fast attack or firm defense?`),
+      nr('pergunta', `Who has seen a more exciting fight than this one?`),
+      nr('pergunta', `If you were in the ring, which character would you pick?`),
+      nr('pergunta', `In your opinion, who is going to win?`),
+      nr('pergunta', `Which arena do you want to see now?`),
+      nr('pergunta', `Whoever has been watching since the start, how loyal!`),
+      nr('pergunta', `Did you like the last fight?`),
+      nr('pergunta', `Whoever just joined, where are you from?`),
     ];
   }
 
@@ -5227,7 +5065,7 @@ class BanterTTS {
     }
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang || 'pt-BR';
+    utterance.lang = voice?.lang || 'en-US';
     utterance.rate = rate;
     utterance.pitch = pitch;
     utterance.volume = 0.8;
@@ -5247,12 +5085,12 @@ function toggleTTS() {
   btn.textContent = enabled ? "Announcer: ON" : "Announcer: OFF";
   btn.style.background = enabled ? "#ff8800" : "#222";
   btn.style.color = enabled ? "#fff" : "#ccc";
-  addNotification(enabled ? "Anunciante ligado!" : "Anunciante desligado");
+  addNotification(enabled ? "Announcer on!" : "Announcer off");
 }
 
 function testAnnouncer() {
   if (!announcer.enabled) toggleTTS();
-  announcer.announce("Senhoras e senhores! Bem-vindos ao Battle Ring! Que comece a luta!", true);
+  announcer.announce("Ladies and gentlemen! Welcome to Battle Ring! Let the fight begin!", true);
 }
 
 // Liga e desliga só a conversa entre os lutadores (balões e vozes do navegador)
@@ -5260,10 +5098,10 @@ function toggleBanter() {
   banter.enabled = !banter.enabled;
   if (!banter.enabled && banter.synth) { banter.synth.cancel(); banter.isSpeaking = false; }
   const btn = document.getElementById("banterToggleBtn");
-  btn.textContent = banter.enabled ? "Conversa dos lutadores: ON" : "Conversa dos lutadores: OFF";
+  btn.textContent = banter.enabled ? "Fighter chat: ON" : "Fighter chat: OFF";
   btn.style.background = banter.enabled ? "#ff8800" : "#222";
   btn.style.color = banter.enabled ? "#fff" : "#ccc";
-  addNotification(banter.enabled ? "Conversa dos lutadores ligada" : "Conversa dos lutadores desligada");
+  addNotification(banter.enabled ? "Fighter chat on" : "Fighter chat off");
   if (typeof updateStatusBox === 'function') updateStatusBox();
 }
 window.toggleBanter = toggleBanter;
@@ -5301,7 +5139,7 @@ window.connectFromGame = async function() {
   if (!username) return;
   
   const statusEl = document.getElementById('connectStatus');
-  statusEl.textContent = 'Conectando...';
+  statusEl.textContent = 'Connecting...';
   statusEl.style.color = '#888';
   
   // Clear old players first (with proper dispose)
@@ -5309,7 +5147,7 @@ window.connectFromGame = async function() {
   for (const id of oldIds) {
     removePlayer(id);
   }
-  addNotification('Apagando jogadores antigos...', '');
+  addNotification('Deleting old players...', '');
   
   // Update ROOM
   window.ROOM = username;
@@ -5361,13 +5199,13 @@ window.connectFromGame = async function() {
       socket.on('connection-status', (data) => {
         console.log('Connection status:', data);
         if (data.connected) {
-          statusEl.textContent = `✅ Conectado a @${username}!`;
+          statusEl.textContent = `✅ Connected to @${username}!`;
           statusEl.style.color = '#00ff88';
-          addNotification(`Live conectada! Sala: ${data.roomId}`, 'power');
+          addNotification(`Live connected! Room: ${data.roomId}`, 'power');
         } else if (data.error) {
           statusEl.textContent = `❌ ${data.error}`;
           statusEl.style.color = '#ff4444';
-          addNotification(`Erro: ${data.error}`, '');
+          addNotification(`Error: ${data.error}`, '');
         }
       });
       
@@ -5375,7 +5213,7 @@ window.connectFromGame = async function() {
       socket.on('viewer-list', async (viewers) => {
         if (!viewers || viewers.length === 0) return;
         console.log(`Viewer list received: ${viewers.length} viewers`);
-        addNotification(`${viewers.length} espectadores encontrados!`, 'power');
+        addNotification(`${viewers.length} viewers found!`, 'power');
         
         const existingPlayers = players.size;
         const toJoin = viewers.slice(0, Math.max(3, 5 - existingPlayers));
@@ -5383,7 +5221,7 @@ window.connectFromGame = async function() {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
             const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
-              addNotification(`${viewer.nickname} entrou na arena!`, '');
+              addNotification(`${viewer.nickname} joined the arena!`, '');
             }
           }
         }
@@ -5398,16 +5236,16 @@ window.connectFromGame = async function() {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
             const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
-              addNotification(`${viewer.nickname} entrou na arena!`, '');
+              addNotification(`${viewer.nickname} joined the arena!`, '');
             }
           }
         }
       });
       
       // Update UI
-      statusEl.textContent = 'Conectado!';
+      statusEl.textContent = 'Connected!';
       statusEl.style.color = '#00ff88';
-      addNotification(`Conectado a @${username}!`, 'power');
+      addNotification(`Connected to @${username}!`, 'power');
       
       // Update URL without reload
       const url = new URL(window.location);
@@ -5420,11 +5258,11 @@ window.connectFromGame = async function() {
         statusEl.textContent = '';
       }, 2000);
     } else {
-      statusEl.textContent = 'Erro: ' + (data.error || 'Falhou');
+      statusEl.textContent = 'Error: ' + (data.error || 'Failed');
       statusEl.style.color = '#ff4444';
     }
   } catch (err) {
-    statusEl.textContent = 'Erro: ' + err.message;
+    statusEl.textContent = 'Error: ' + err.message;
     statusEl.style.color = '#ff4444';
   }
 }
@@ -5463,7 +5301,7 @@ function setupDebugPanel() {
   // Spawn all button
   const allBtn = document.createElement('button');
   allBtn.className = 'dbtn spawn';
-  allBtn.textContent = 'TODOS (1 de cada)';
+  allBtn.textContent = 'ALL (1 each)';
   allBtn.onclick = async () => {
     for (const mc of MESHY_CHARACTERS) {
       const id = mc.id.toLowerCase() + '_' + Math.floor(Math.random() * 10000);
@@ -5501,7 +5339,7 @@ function setupFocusButtons() {
       focusCamEnabled = true;
       setupFocusButtons(); // refresh highlight
       showAnimButtons(p);
-      addNotification(`Câmera em ${p.nickname}`);
+      addNotification(`Camera on ${p.nickname}`);
     };
     container.appendChild(btn);
   });
@@ -5510,14 +5348,14 @@ function setupFocusButtons() {
   if (focusPlayer) {
     const ufBtn = document.createElement('button');
     ufBtn.className = 'dbtn';
-    ufBtn.textContent = 'Soltar câmera';
+    ufBtn.textContent = 'Release camera';
     ufBtn.style.color = '#ff8800';
     ufBtn.onclick = () => {
       focusPlayer = null;
       focusCamEnabled = false;
       document.getElementById('animSection').style.display = 'none';
       setupFocusButtons();
-      addNotification('Câmera solta');
+      addNotification('Camera released');
     };
     container.appendChild(ufBtn);
   }
@@ -5580,18 +5418,18 @@ window._debugAction = function(action) {
       if ((roundState === 'WAITING' || roundState === 'INTERMISSION') && players.size >= MIN_PLAYERS_TO_START) {
         setRoundState('COUNTDOWN');
       } else {
-        addNotification(`Precisa de ${MIN_PLAYERS_TO_START}+ jogadores (${players.size} agora)`);
+        addNotification(`Needs ${MIN_PLAYERS_TO_START}+ players (${players.size} now)`);
       }
       break;
     case 'auto':
       autoPlay = !autoPlay;
-      addNotification(autoPlay ? 'Jogo automático ligado' : 'Jogo automático desligado');
+      addNotification(autoPlay ? 'Auto play on' : 'Auto play off');
       updateAutoPlayBtn();
       break;
     case 'shrink':
       arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
       updateArenaVisuals();
-      addNotification(`Arena encolheu para ${arenaRadius.toFixed(1)}`);
+      addNotification(`Arena shrank to ${arenaRadius.toFixed(1)}`);
       break;
     case 'autocam':
       autoCamEnabled = !autoCamEnabled;
@@ -5599,7 +5437,7 @@ window._debugAction = function(action) {
       acBtn.textContent = autoCamEnabled ? 'AutoCam: ON' : 'AutoCam: OFF';
       acBtn.style.background = autoCamEnabled ? '#44aaff' : '#222';
       acBtn.style.color = autoCamEnabled ? '#fff' : '#ccc';
-      addNotification(autoCamEnabled ? 'Câmera automática ligada' : 'Câmera automática desligada');
+      addNotification(autoCamEnabled ? 'Auto camera on' : 'Auto camera off');
       break;
   }
 };
@@ -5636,7 +5474,7 @@ function toggleVoiceCommentary() {
     const buf = ctx.createBuffer(1, 1, 22050);
     const src = ctx.createBufferSource();
     src.buffer = buf; src.connect(ctx.destination); src.start();
-    document.getElementById('voiceStatusText').textContent = 'Narrador pronto';
+    document.getElementById('voiceStatusText').textContent = 'Narrator ready';
   }
 }
 
@@ -5758,7 +5596,7 @@ async function processVoiceQueue() {
   const tGera = Date.now();
   narradorLog(event.id, 'gerando', { tipo: event.eventType, obs: `esperou ${((tGera - event.t) / 1000).toFixed(1)}s na fila` });
   voiceIsGenerating = true;
-  document.getElementById('voiceStatusText').textContent = 'Gerando fala...';
+  document.getElementById('voiceStatusText').textContent = 'Generating line...';
 
   try {
     const res = NARRADOR_ENSAIO ? new Response(audioMudo(NARRADOR_ENSAIO), { headers: {
@@ -5784,13 +5622,13 @@ async function processVoiceQueue() {
       console.warn('Limite de gasto do narrador atingido');
       voiceQueue.length = 0;
       if (voiceEnabled) toggleVoiceCommentary();
-      addNotification('Narrador desligado: limite de gasto de teste atingido', 'power');
-      document.getElementById('voiceStatusText').textContent = 'Limite atingido';
+      addNotification('Narrator off: test spending limit reached', 'power');
+      document.getElementById('voiceStatusText').textContent = 'Limit reached';
       return;
     }
     if (!res.ok) {
       console.error('Voice API error:', res.status);
-      document.getElementById('voiceStatusText').textContent = 'Erro no serviço';
+      document.getElementById('voiceStatusText').textContent = 'Service error';
       return;
     }
 
@@ -5807,7 +5645,7 @@ async function processVoiceQueue() {
     enqueueVoiceAudio(blob, text, event);
   } catch (err) {
     console.error('Voice commentary error:', err);
-    document.getElementById('voiceStatusText').textContent = 'Erro';
+    document.getElementById('voiceStatusText').textContent = 'Error';
   } finally {
     voiceIsGenerating = false;
     // Process next in queue
@@ -5846,7 +5684,7 @@ function enqueueVoiceAudio(blob, text, event) {
 function playNextVoice() {
   if (voiceAudioQueue.length === 0) {
     voiceIsPlaying = false;
-    document.getElementById('voiceStatusText').textContent = 'Narrador pronto';
+    document.getElementById('voiceStatusText').textContent = 'Narrator ready';
     document.getElementById('voiceSubtitle').style.display = 'none';
     return;
   }
@@ -5863,7 +5701,7 @@ function playNextVoice() {
   const subtitleEl = document.getElementById('voiceSubtitle');
   subtitleEl.textContent = item.text;
   subtitleEl.style.display = 'block';
-  document.getElementById('voiceStatusText').textContent = 'Falando...';
+  document.getElementById('voiceStatusText').textContent = 'Speaking...';
   document.getElementById('voiceSpeakerIcon').textContent = '🔊';
 
   const audio = new Audio(item.url);
@@ -5901,22 +5739,22 @@ async function refreshVoiceBudget() {
 function updateStatusBox() {
   const box = document.getElementById('statusBox');
   if (!box) return;
-  const estados = { WAITING: 'aguardando', COUNTDOWN: 'contagem', ACTIVE: 'em luta', ENDED: 'fim da rodada', INTERMISSION: 'intervalo' };
+  const estados = { WAITING: 'waiting', COUNTDOWN: 'countdown', ACTIVE: 'fighting', ENDED: 'round over', INTERMISSION: 'intermission' };
   const vivos = typeof countAlivePlayers === 'function' ? countAlivePlayers() : 0;
   const lines = [];
-  lines.push(`<b>Jogo:</b> rodada ${roundNumber || 0}, ${estados[roundState] || roundState}`);
-  lines.push(`<b>Lutadores:</b> ${players.size} (${vivos} vivos)`);
-  lines.push(`<b>Narrador:</b> ` + (voiceEnabled ? `<span class="ok">LIGADO</span> · ${document.getElementById('voiceStatusText')?.textContent || ''}` : `<span class="off">DESLIGADO</span> (aperte Voice: OFF)`));
+  lines.push(`<b>Game:</b> round ${roundNumber || 0}, ${estados[roundState] || roundState}`);
+  lines.push(`<b>Fighters:</b> ${players.size} (${vivos} alive)`);
+  lines.push(`<b>Narrator:</b> ` + (voiceEnabled ? `<span class="ok">ON</span> · ${document.getElementById('voiceStatusText')?.textContent || ''}` : `<span class="off">OFF</span> (press Voice: OFF)`));
   if (voiceBudgetInfo) {
     const pct = voiceBudgetInfo.limitUsd > 0 ? voiceBudgetInfo.spentUsd / voiceBudgetInfo.limitUsd : 0;
     const cls = pct >= 1 ? 'off' : pct >= 0.8 ? 'warn' : 'ok';
-    lines.push(`<b>Gasto ElevenLabs:</b> <span class="${cls}">US$ ${voiceBudgetInfo.spentUsd.toFixed(2)} de ${voiceBudgetInfo.limitUsd.toFixed(2)}</span>`);
-    lines.push(`<b>Falas:</b> modo ${voiceBudgetInfo.mode}, texto por ${voiceBudgetInfo.llm}`);
+    lines.push(`<b>ElevenLabs spend:</b> <span class="${cls}">US$ ${voiceBudgetInfo.spentUsd.toFixed(2)} of ${voiceBudgetInfo.limitUsd.toFixed(2)}</span>`);
+    lines.push(`<b>Lines:</b> mode ${voiceBudgetInfo.mode}, text by ${voiceBudgetInfo.llm}`);
   } else {
-    lines.push(`<b>Gasto ElevenLabs:</b> <span class="warn">sem resposta do servidor</span>`);
+    lines.push(`<b>ElevenLabs spend:</b> <span class="warn">no response from the server</span>`);
   }
-  lines.push(`<b>Anunciante:</b> ` + (window.announcer && window.announcer.enabled ? `<span class="ok">ligado</span>` : `<span class="off">desligado</span>`));
-  lines.push(`<b>Conversa dos lutadores:</b> ` + (window.banter && window.banter.enabled ? `<span class="ok">ligada</span>` : `<span class="off">desligada</span>`));
+  lines.push(`<b>Announcer:</b> ` + (window.announcer && window.announcer.enabled ? `<span class="ok">on</span>` : `<span class="off">off</span>`));
+  lines.push(`<b>Fighter chat:</b> ` + (window.banter && window.banter.enabled ? `<span class="ok">on</span>` : `<span class="off">off</span>`));
   box.innerHTML = lines.join('<br>');
 }
 setInterval(updateStatusBox, 1500);
@@ -5960,7 +5798,7 @@ function flushViewerBatch() {
   const names = batch.map(v => v.nickname);
   const nameStr = names.length <= 4
     ? names.join(', ')
-    : names.slice(0, 3).join(', ') + ` e mais ${names.length - 3}`;
+    : names.slice(0, 3).join(', ') + ` and ${names.length - 3} more`;
 
   queueVoiceEvent('battle_ring_viewers_welcome', {
     count: batch.length,
@@ -5977,7 +5815,7 @@ function updateInviteTimer(dt) {
     inviteTimer = INVITE_INTERVAL;
 
     // Pick a random language to invite in
-    const languages = ['português do Brasil'];
+    const languages = ['English'];
     const lang = languages[Math.floor(Math.random() * languages.length)];
 
     queueVoiceEvent('battle_ring_invite_friends', {
@@ -5999,8 +5837,6 @@ window.handleFollow = handleFollow;
 window.handleShare = handleShare;
 window.handleViewerJoin = handleViewerJoin;
 window.testGift = testGift;
-window.spawnBots = spawnBots;
-window.removeBots = removeBots;
 window.toggleVoiceCommentary = toggleVoiceCommentary;
 window.testVoice = testVoice;
 window.socket = null;
@@ -6009,12 +5845,13 @@ window.socket = null;
 async function init() {
   await loadAssets();
   setupDebugPanel();
-  connectSocket();
+  if (PONTE) ligarPonte(); else connectSocket();
   setRoundState('WAITING');
   animate();
+  avisarCanhao({ tipo: 'pronto' }); // aperto de mão com o canhão
   
   // Auto-connect to TikTok if ?room= parameter is present
-  if (ROOM) {
+  if (ROOM && !PONTE) {
     console.log('Auto-connecting to room:', ROOM);
     setTimeout(async () => {
       try {
@@ -6026,7 +5863,7 @@ async function init() {
         const data = await res.json();
         if (data.ok) {
           console.log('Auto-connect success:', data);
-          addNotification(`Conectando automático a @${ROOM}!`, 'power');
+          addNotification(`Connecting automatically to @${ROOM}!`, 'power');
         } else {
           console.warn('Auto-connect failed:', data.error);
         }

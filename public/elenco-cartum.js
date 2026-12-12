@@ -3,6 +3,7 @@
 // com ossos chamados Hips / RightHand / LeftHand, que é o que o jogo procura.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TINTA = '#140a26';
 
@@ -24,6 +25,7 @@ function texturaRosto(id, desenha) {
   const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   desenha(g);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.userData.compartilhado = true; // uma textura por personagem, usada por todos os lutadores dele
   return (rostos[id] = t);
 }
 function olho(g, x, y, r, cor = TINTA, brilho = true) {
@@ -150,6 +152,39 @@ const CHAVES = ['idle', 'walk', 'run', 'punch', 'hit', 'death', 'dance', 'slam',
 const ANIM_MAP = Object.fromEntries(CHAVES.map(k => [k, k]));
 const DURACOES = { punch: 0.6, hit: 0.5, death: 1.2, dance: 1.6, slam: 0.8, dodge: 0.7, block: 1.0, spin: 1.0, tantrum: 1.4, kick: 0.7, groundslam: 1.0 };
 
+// ---------- fusão de peças ----------
+// Cada lutador tinha 15 a 22 malhas, e cada malha é desenhada 3 vezes por quadro (cor, sombra e contorno).
+// As peças de cor lisa presas ao mesmo osso viram uma malha só, com a cor guardada por vértice.
+// Ficam de fora o rosto (tem textura) e qualquer peça transparente.
+const _cor = new THREE.Color();
+function fundirPecasPorOsso(raiz) {
+  const ossos = [];
+  raiz.traverse(n => { if (n.isBone) ossos.push(n); });
+  for (const b of ossos) {
+    const pecas = b.children.filter(c => c.isMesh && c.children.length === 0 && c.material.isMeshStandardMaterial
+      && !c.material.map && !c.material.transparent);
+    if (pecas.length < 2) continue;
+    const geos = pecas.map(m => {
+      m.updateMatrix();
+      const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      const g = new THREE.BufferGeometry();
+      for (const nome of ['position', 'normal', 'uv']) g.setAttribute(nome, src.getAttribute(nome));
+      g.applyMatrix4(m.matrix);
+      _cor.copy(m.material.color);
+      const n = g.getAttribute('position').count, cores = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { cores[i * 3] = _cor.r; cores[i * 3 + 1] = _cor.g; cores[i * 3 + 2] = _cor.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+      return g;
+    });
+    const fundida = mergeGeometries(geos, false);
+    if (!fundida) continue; // geometrias incompatíveis: mantém as peças separadas
+    for (const m of pecas) { b.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    const malha = new THREE.Mesh(fundida, mat('#ffffff'));
+    malha.material.vertexColors = true;
+    b.add(malha);
+  }
+}
+
 // ---------- esqueleto comum ----------
 // d: medidas e cores; enfeita(o): recebe os ossos e pendura chapéu, mochila etc.
 function montar(d, enfeita) {
@@ -178,6 +213,7 @@ function montar(d, enfeita) {
     o[lado + 'Arm'] = ombro; o[lado + 'Hand'] = mao; o[lado + 'UpLeg'] = coxa;
   }
   enfeita(o, d);
+  fundirPecasPorOsso(raiz);
   const chave = hy.toFixed(3);
   const animations = clipesPorAltura[chave] || (clipesPorAltura[chave] = fazerClipes(hy));
   return { scene: raiz, animations };
@@ -185,7 +221,7 @@ function montar(d, enfeita) {
 
 // ---------- os 6 lutadores ----------
 const LUTADORES = [
-  { id: 'FAISCA', nome: 'Faísca', papel: 'cientista',
+  { id: 'FAISCA', nome: 'Spark', papel: 'scientist',
     d: { torso: { w: 0.46, h: 0.58, d: 0.3, cor: '#bff0dc' }, cabeca: { w: 0.44, h: 0.42, d: 0.4, cor: '#c98a5e' },
       braco: { comp: 0.5, esp: 0.065, cor: '#bff0dc', mao: '#c98a5e' }, perna: { comp: 0.42, esp: 0.075, cor: '#2b2350', pe: '#ffd23f' } },
     enfeita(o) {
@@ -204,7 +240,7 @@ const LUTADORES = [
         traco(g, [96, 200, 128, 228, 164, 198], 10);
       }), 0, 0.2, 0.206));
     } },
-  { id: 'SOMBRA', nome: 'Sombra', papel: 'detetive',
+  { id: 'SOMBRA', nome: 'Shadow', papel: 'detective',
     d: { torso: { w: 0.46, h: 0.6, d: 0.3, cor: '#1f5a6b' }, cabeca: { w: 0.42, h: 0.4, d: 0.38, cor: '#e8b98f' },
       braco: { comp: 0.52, esp: 0.065, cor: '#1f5a6b', mao: '#e8b98f' }, perna: { comp: 0.42, esp: 0.07, cor: '#241a3d', pe: '#140a26' } },
     enfeita(o) {
@@ -223,7 +259,7 @@ const LUTADORES = [
         traco(g, [104, 216, 156, 210], 9);
       }), 0, 0.19, 0.196));
     } },
-  { id: 'PARAFUSO', nome: 'Parafuso', papel: 'robô',
+  { id: 'PARAFUSO', nome: 'Bolt', papel: 'robot',
     d: { torso: { w: 0.54, h: 0.5, d: 0.36, cor: '#e8503a', raio: 0.07 }, cabeca: { w: 0.52, h: 0.38, d: 0.4, cor: '#fff1d0', raio: 0.07 },
       braco: { comp: 0.48, esp: 0.06, cor: '#8d8aa6', mao: '#ffd23f' }, perna: { comp: 0.36, esp: 0.07, cor: '#8d8aa6', pe: '#e8503a' } },
     enfeita(o) {
@@ -240,7 +276,7 @@ const LUTADORES = [
         g.fillRect(96, 172, 64, 12);
       }), 0, 0.2, 0.206));
     } },
-  { id: 'APITO', nome: 'Apito', papel: 'treinador',
+  { id: 'APITO', nome: 'Whistle', papel: 'coach',
     d: { torso: { w: 0.5, h: 0.56, d: 0.32, cor: '#2fbf71' }, cabeca: { w: 0.44, h: 0.4, d: 0.4, cor: '#8a5a3c' },
       braco: { comp: 0.5, esp: 0.07, cor: '#2fbf71', mao: '#8a5a3c' }, perna: { comp: 0.42, esp: 0.08, cor: '#1f8f55', pe: '#ffffff' } },
     enfeita(o) {
@@ -258,7 +294,7 @@ const LUTADORES = [
         g.fillStyle = '#e63950'; g.beginPath(); g.ellipse(128, 210, 20, 10, 0, 0, 7); g.fill();
       }), 0, 0.19, 0.206));
     } },
-  { id: 'BOLOTA', nome: 'Bolota', papel: 'mascote',
+  { id: 'BOLOTA', nome: 'Acorn', papel: 'mascot',
     d: { torso: { w: 0.72, h: 0.66, d: 0.56, cor: '#8e5bff', raio: 0.24 },
       braco: { comp: 0.32, esp: 0.075, cor: '#8e5bff', mao: '#8e5bff', desce: 0.2 }, perna: { comp: 0.2, esp: 0.085, cor: '#8e5bff', pe: '#ffd23f' } },
     enfeita(o) {
@@ -274,7 +310,7 @@ const LUTADORES = [
         traco(g, [100, 160, 128, 190, 156, 160], 10);
       }), 0, 0.36, 0.286));
     } },
-  { id: 'COMETA', nome: 'Cometa', papel: 'astronauta',
+  { id: 'COMETA', nome: 'Comet', papel: 'astronaut',
     d: { torso: { w: 0.5, h: 0.54, d: 0.36, cor: '#f4f1ff' }, cabeca: { w: 0.56, h: 0.56, d: 0.56, cor: '#f4f1ff', esfera: true },
       braco: { comp: 0.48, esp: 0.075, cor: '#f4f1ff', mao: '#ff8a3d' }, perna: { comp: 0.38, esp: 0.085, cor: '#f4f1ff', pe: '#ff8a3d' } },
     enfeita(o) {

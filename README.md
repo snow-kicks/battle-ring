@@ -22,12 +22,9 @@ Game pertarungan 3D real-time untuk TikTok Live. Viewer menjadi karakter dan ber
 | 🌪️ Big (100-499💎) | Shockwave Slam | Tornado + petir + AoE knockback kuat |
 | ☄️ VIP (500+💎) | Meteor Spin | Meteor jatuh + nuke semua pemain |
 
-### 🤖 Bot System
-- **Auto-start** — Bot spawn otomatis dalam 5 detik jika tidak ada viewer
-- **Auto-fill** — Jika kurang dari 3 pemain, bot langsung spawn
-- **130+ nama Indonesia** — Budi, Andi, Sari, Rizky, Sultan_Battle, dll
-- **Karakter random** — DJT, NEO, VP, atau Soldier
-- **Auto-respawn** — Jika semua bot mati, spawn bot baru (max 5× per round)
+### 👥 Pemain
+- **Tanpa bot** — Semua petarung adalah penonton live (join, like, komentar, follow, share, atau gift)
+- **Minimal 2 pemain** — Dengan 0 atau 1 pemain, arena menunggu (WAITING, penghitung `1/2`)
 
 ### 🎤 TTS Banter System
 - **220+ dialog** dalam 23 kategori (sapaan, taunt, humor, motivasi, CTA, dll)
@@ -231,7 +228,6 @@ TikTok Live → tiktok-live-connector → Node.js Server → Socket.IO → Brows
 ### Game lag/stutter
 - Pastikan browser tidak banyak tab
 - Cek FPS di Chrome DevTools → Performance
-- Kurangi jumlah bot jika terlalu banyak
 
 ### Server crash
 - Cek logs: `pm2 logs battle-ring --lines 50`

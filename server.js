@@ -335,11 +335,6 @@ class StreamSession {
     this.demoStopped = false;
     this.demoViewerIdx = 0;
     this.demoViewerCount = 0;
-    this.botsActive = false;
-    this.botInterval = null;
-    this.botActionInterval = null;
-    this.botJoinTimer = null;
-    this.botJoinIdx = 0;
   }
 
   toJSON() {
@@ -353,7 +348,6 @@ class StreamSession {
       costEstimate: this.getCostEstimate(),
       createdAt: this.createdAt,
       demoActive: this.demoActive,
-      botsActive: this.botsActive,
     };
   }
 
@@ -471,7 +465,11 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
 
 // Serve static files
 app.use(express.json());
-app.use(express.static(join(__dirname, 'public'), { extensions: ['html'], etag: false, lastModified: false, setHeaders: (res) => res.set('Cache-Control', 'no-store') }));
+// three.js servido daqui (antes vinha de CDN: cada recarga no meio da live dependia da internet).
+app.use('/vendor/three', express.static(join(__dirname, 'node_modules', 'three'), { maxAge: '7d' }));
+// 'no-cache' + etag: o navegador sempre confere se o arquivo mudou, mas só baixa de novo se mudou.
+// Antes era 'no-store', e os modelos e a página eram baixados inteiros a cada carga.
+app.use(express.static(join(__dirname, 'public'), { extensions: ['html'], etag: true, lastModified: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Clean URL routes
 app.get('/overlay', (req, res) => res.sendFile(join(__dirname, 'public', 'overlay.html')));
@@ -1201,94 +1199,6 @@ function stopDemo(session) {
   console.log(`🛑 Demo mode stopped for @${session.username}`);
 }
 
-// ===== Bot Mode (scoped to session) =====
-const BOT_USERS = [
-  { id: 'bot_1', uniqueId: 'aisyah_kl', nickname: 'Aisyah', isFollower: true, isModerator: false },
-  { id: 'bot_2', uniqueId: 'haziq_gaming', nickname: 'Haziq', isFollower: false, isModerator: false },
-  { id: 'bot_3', uniqueId: 'mei_ling88', nickname: 'Mei Ling', isFollower: true, isModerator: false },
-  { id: 'bot_4', uniqueId: 'arjun_plays', nickname: 'Arjun', isFollower: false, isModerator: false },
-  { id: 'bot_5', uniqueId: 'nurul_amira', nickname: 'Nurul', isFollower: true, isModerator: false },
-  { id: 'bot_6', uniqueId: 'tanaka_yuki', nickname: 'Yuki', isFollower: false, isModerator: false },
-  { id: 'bot_7', uniqueId: 'danish_my', nickname: 'Danish', isFollower: true, isModerator: false },
-  { id: 'bot_8', uniqueId: 'siti_sarah', nickname: 'Siti Sarah', isFollower: true, isModerator: false },
-];
-
-const BOT_CHATS = [
-  'lets go!', 'woooo!', 'nice!', 'hahaha', 'gg bro',
-  'so cool!', 'faster faster!', 'nooo obstacle!', 'love this game',
-  'gogogogo!', 'semangat!', 'bestnya!', 'I\'m winning!',
-  'wahh pro!', 'lajunyaaa', 'sikit lagi!', 'terbaik bro!',
-];
-
-const BOT_COMMANDS = ['jump', 'left', 'right'];
-
-function startBots(session) {
-  if (session.botsActive) return;
-  session.botsActive = true;
-  session.botJoinIdx = 0;
-  console.log(`🤖 Bot mode started for @${session.username}`);
-
-  function scheduleNextBot() {
-    if (!session.botsActive || session.botJoinIdx >= BOT_USERS.length) return;
-    const delay = 1000 + Math.random() * 2000;
-    session.botJoinTimer = setTimeout(() => {
-      if (!session.botsActive) return;
-      const user = BOT_USERS[session.botJoinIdx++];
-      const viewer = { ...user, profilePic: '', joinedAt: Date.now() };
-      session.viewers.set(viewer.id, viewer);
-      emitToSession(session, 'viewer-join', viewer);
-      scheduleNextBot();
-    }, delay);
-  }
-  scheduleNextBot();
-
-  session.botInterval = setInterval(() => {
-    if (!session.botsActive) return;
-    const bots = BOT_USERS.filter(b => session.viewers.has(b.id));
-    if (bots.length === 0) return;
-
-    const bot = bots[Math.floor(Math.random() * bots.length)];
-    const roll = Math.random();
-
-    if (roll < 0.5) {
-      const comment = BOT_CHATS[Math.floor(Math.random() * BOT_CHATS.length)];
-      emitToSession(session, 'chat', { ...bot, profilePic: '', comment, timestamp: Date.now() });
-    } else if (roll < 0.85) {
-      emitToSession(session, 'like', { ...bot, profilePic: '', likeCount: Math.floor(Math.random() * 3) + 1, totalLikes: Math.floor(Math.random() * 200), timestamp: Date.now() });
-    } else {
-      const giftName = DEMO_GIFTS[Math.floor(Math.random() * DEMO_GIFTS.length)];
-      emitToSession(session, 'gift', { ...bot, profilePic: '', giftName, giftId: Date.now(), diamondCount: Math.floor(Math.random() * 50) + 1, repeatCount: 1, giftPictureUrl: '', timestamp: Date.now() });
-    }
-  }, 3000 + Math.random() * 3000);
-
-  session.botActionInterval = setInterval(() => {
-    if (!session.botsActive) return;
-    const bots = BOT_USERS.filter(b => session.viewers.has(b.id));
-    if (bots.length === 0) return;
-
-    const actCount = 1 + Math.floor(Math.random() * Math.min(3, bots.length));
-    const shuffled = bots.sort(() => Math.random() - 0.5);
-    for (let i = 0; i < actCount; i++) {
-      const bot = shuffled[i];
-      const cmd = BOT_COMMANDS[Math.floor(Math.random() * BOT_COMMANDS.length)];
-      emitToSession(session, 'chat', { ...bot, profilePic: '', comment: cmd, timestamp: Date.now() });
-    }
-  }, 1000 + Math.random() * 1000);
-}
-
-function stopBots(session) {
-  session.botsActive = false;
-  if (session.botInterval) clearInterval(session.botInterval);
-  session.botInterval = null;
-  if (session.botActionInterval) clearInterval(session.botActionInterval);
-  session.botActionInterval = null;
-  if (session.botJoinTimer) clearTimeout(session.botJoinTimer);
-  session.botJoinTimer = null;
-  BOT_USERS.forEach(b => session.viewers.delete(b.id));
-  emitToSession(session, 'bots-removed', BOT_USERS.map(b => b.id));
-  console.log(`🛑 Bots removed for @${session.username}`);
-}
-
 // ===== Socket.IO connection handling =====
 io.on('connection', (socket) => {
   // Read room from handshake query
@@ -1342,7 +1252,6 @@ io.on('connection', (socket) => {
     }
 
     stopDemo(sess);
-    stopBots(sess);
     if (sess.connection) {
       try { sess.connection.disconnect(); } catch (e) { /* ignore */ }
     }
@@ -1361,7 +1270,6 @@ io.on('connection', (socket) => {
       socket.join(sess.username);
     }
     stopDemo(sess);
-    stopBots(sess);
     if (sess.connection) {
       try { sess.connection.disconnect(); } catch (e) { /* ignore */ }
       sess.connection = null;
@@ -1374,18 +1282,6 @@ io.on('connection', (socket) => {
     const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
     const sess = sessions.get(targetRoom) || sessions.get('__default__');
     if (sess) stopDemo(sess);
-  });
-
-  socket.on('start-bots', (data) => {
-    const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
-    const sess = sessions.get(targetRoom) || sessions.get('__default__');
-    if (sess) startBots(sess);
-  });
-
-  socket.on('stop-bots', (data) => {
-    const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
-    const sess = sessions.get(targetRoom) || sessions.get('__default__');
-    if (sess) stopBots(sess);
   });
 
   // Host dashboard commands — scoped to room

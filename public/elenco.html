@@ -13,8 +13,8 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  "three": "/vendor/three/build/three.module.js",
+  "three/addons/": "/vendor/three/examples/jsm/" } }
 </script>
 </head>
 <body>
@@ -24,7 +24,7 @@
 // Galeria do elenco: os 6 lutadores lado a lado, com um botão por animação.
 // Endereço: /elenco   |   ?anim=punch&t=0.24 congela num instante   |   ?giro=0 para a câmera parada
 import * as THREE from 'three';
-import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { OutlineEffect } from '/vendor/OutlineEffect.js';
 import { ELENCO_CARTUM } from '/elenco-cartum.js';
 
 const q = new URLSearchParams(location.search);
