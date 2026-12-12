@@ -73,6 +73,9 @@ function gracefulShutdown(signal) {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
+// Log por evento do TikTok (📡 e 📷): desligado por padrão, pois roda a cada like/chat. Ligue com LOG_EVENTOS=1.
+const LOG_EVENTOS = process.env.LOG_EVENTOS === '1';
+
 // ===== STABILITY: Memory Leak Prevention =====
 const memoryCleanupInterval = setInterval(() => {
   const memUsage = process.memoryUsage();
@@ -90,7 +93,8 @@ const memoryCleanupInterval = setInterval(() => {
     if (session.lastActivity && (now - session.lastActivity) > STALE_TIMEOUT) {
       console.log(`🧹 Cleaning stale session: ${key}`);
       try {
-        if (session.connection) session.connection.disconnect();
+        if (session.fecharConexao) session.fecharConexao(); // desliga também a reconexão automática
+        else if (session.connection) session.connection.disconnect();
       } catch (e) { /* ignore */ }
       sessions.delete(key);
     }
@@ -529,7 +533,8 @@ app.post('/api/connect', (req, res) => {
   }
   
   const session = sessions.get(username);
-  connectToTikTok(session);
+  // A página do jogo chama esta rota a cada carga; se a sessão já está conectada, não abre outra conexão.
+  if (!session.connectionState?.connected) connectToTikTok(session);
   
   res.json({ ok: true, room: username, hostName: 'Host', mode: 'game' });
 });
@@ -845,6 +850,10 @@ function connectToTikTok(session) {
     SignConfig.apiKey = process.env.EULER_API_KEY;
   }
 
+  // Fecha a conexão anterior desta sessão (e a reconexão dela) antes de abrir outra;
+  // sem isso as conexões se empilhavam e cada evento do TikTok chegava repetido.
+  if (session.fecharConexao) { try { session.fecharConexao(); } catch (e) { /* ignore */ } }
+
   const username = session.username;
   const connectionOpts = {
     enableExtendedGiftInfo: false,  // Disabled — causes silent failures (Chat-Reader fix)
@@ -875,6 +884,7 @@ function connectToTikTok(session) {
     reconnectCount++;
     console.log(`🔄 Reconnecting to @${username} in ${reconnectWaitMs}ms (attempt ${reconnectCount}/${maxReconnectAttempts})...`);
     setTimeout(() => {
+      if (!reconnectEnabled) return; // a conexão foi fechada de propósito enquanto esperava
       connection.connect().then(state => {
         console.log(`✅ Reconnected to @${username} (Room ID: ${state.roomId})`);
         reconnectCount = 0;
@@ -943,7 +953,7 @@ function connectToTikTok(session) {
       || user.avatarUrl
       || data.avatarUrl
       || '';
-    if (profilePic) console.log(`📷 ${user.uniqueId || user.nickname} pic: ${profilePic.slice(0, 60)}...`);
+    if (LOG_EVENTOS && profilePic) console.log(`📷 ${user.uniqueId || user.nickname} pic: ${profilePic.slice(0, 60)}...`);
     return {
       id: (user.userId || user.uniqueId || '')?.toString(),
       uniqueId: user.uniqueId || '',
@@ -976,9 +986,12 @@ function connectToTikTok(session) {
 
   // Emit to session room + default room
   function emitToRoom(event, data) {
-    const roomSockets = io.sockets.adapter.rooms.get(session.username);
-    const defaultSockets = io.sockets.adapter.rooms.get('__default__');
-    console.log(`📡 Emit ${event} to room ${session.username} (${roomSockets?.size || 0} sockets) and __default__ (${defaultSockets?.size || 0} sockets)`);
+    session.lastActivity = Date.now(); // sessão com eventos não é "parada" (antes caía aos 30 min mesmo ativa)
+    if (LOG_EVENTOS) {
+      const roomSockets = io.sockets.adapter.rooms.get(session.username);
+      const defaultSockets = io.sockets.adapter.rooms.get('__default__');
+      console.log(`📡 Emit ${event} to room ${session.username} (${roomSockets?.size || 0} sockets) and __default__ (${defaultSockets?.size || 0} sockets)`);
+    }
     io.to(session.username).emit(event, data);
     io.to('__default__').emit(event, data);
   }
@@ -1090,6 +1103,11 @@ function connectToTikTok(session) {
 
   session.connection = connection;
   session.lastActivity = Date.now();
+  session.fecharConexao = () => {
+    reconnectEnabled = false;
+    session.fecharConexao = null;
+    try { connection.disconnect(); } catch (e) { /* ignore */ }
+  };
 }
 
 // ===== Demo Mode (scoped to session) =====
