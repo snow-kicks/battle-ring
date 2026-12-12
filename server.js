@@ -137,66 +137,66 @@ function voiceCacheKey(voiceId, text) { return createHash('sha1').update(`${voic
 // Nas próximas vezes o mesmo áudio é reaproveitado, sem gastar nada.
 const FIXED_LINES = {
   battle_ring_round_start: [
-    'Atenção, lutadores! Mais uma rodada vai começar. Preparem-se!',
-    'Respirem fundo! O ringue está pronto para mais uma batalha.',
-    'Senhoras e senhores, vai começar mais uma rodada! Quem leva a glória hoje?',
+    'Attention, fighters! Another round is about to begin. Get ready!',
+    'Take a deep breath! The ring is ready for another battle.',
+    'Ladies and gentlemen, another round is about to begin! Who takes the glory today?',
   ],
   battle_ring_fight: [
-    'Valendo! Que vença o mais forte!',
-    'Começou! Mostrem o que vocês sabem fazer!',
-    'Já! O ringue é de vocês!',
+    'Fight! May the strongest win!',
+    'It has begun! Show what you can do!',
+    'Go! The ring is yours!',
   ],
   battle_ring_elimination: [
-    '{killer} derrubou {victim} do ringue! Que empurrão!',
-    '{victim} caiu! {killer} não perdoa!',
-    '{victim} saiu voando do ringue!',
-    'Lá se vai {victim}! Caiu da arena!',
-    '{victim} foi para fora! Ai, essa doeu!',
+    '{killer} knocked {victim} out of the ring! What a push!',
+    '{victim} fell! {killer} shows no mercy!',
+    '{victim} went flying out of the ring!',
+    'There goes {victim}! Off the arena!',
+    '{victim} is out! Ouch, that hurt!',
   ],
   battle_ring_winner: [
-    '{winner} é o campeão desta rodada! Que luta!',
-    'Palmas para {winner}! Venceu com méritos!',
-    'É de {winner} a vitória! Mandou muito bem!',
+    '{winner} is the champion of this round! What a fight!',
+    'Applause for {winner}! A well-earned win!',
+    'The victory belongs to {winner}! Well done!',
   ],
   battle_ring_draw: [
-    'Empate! Ninguém ficou de pé. Que rodada maluca!',
-    'Todo mundo caiu! Essa foi de arrepiar!',
+    'A draw! Nobody is left standing. What a crazy round!',
+    'Everybody fell! That gave me goosebumps!',
   ],
   battle_ring_shrink_warning: [
-    'Cuidado! O ringue está encolhendo!',
-    'O espaço está acabando! Quem aguenta?',
+    'Careful! The ring is shrinking!',
+    'Space is running out! Who can hold on?',
   ],
   battle_ring_join: [
-    '{nickname} entrou no ringue como {character}! Boa sorte!',
-    'Chegou {nickname}, de {character}! Seja bem-vindo!',
-    '{nickname} chegou para a briga! Bem-vindo ao ringue!',
+    '{nickname} entered the ring as {character}! Good luck!',
+    '{nickname} has arrived as {character}! Welcome!',
+    '{nickname} is here for the brawl! Welcome to the ring!',
   ],
   battle_ring_viewers_welcome: [
-    'Bem-vindos, galera! Entrem no ringue e mostrem a sua força!',
-    'Olha a galera chegando! O ringue é de vocês, vamos lutar!',
+    'Welcome, everyone! Step into the ring and show your strength!',
+    'Look at the crowd arriving! The ring is yours, let\'s fight!',
   ],
   battle_ring_invite_friends: [
-    'Chame seus amigos para a live! Quanto mais gente, mais luta!',
-    'Compartilhe a live com a turma! O ringue ainda tem espaço!',
+    'Call your friends to the live! The more people, the more fights!',
+    'Share the live with your crew! There\'s still room in the ring!',
   ],
   // Vários acontecimentos juntos viram uma fala só, sem nomes (o jogo agrupa antes de pedir)
   battle_ring_elimination_group: [
-    'Olha quanta gente caindo!',
-    'Que chuva de lutadores para fora do ringue!',
-    'Caiu um monte de uma vez!',
-    'Que estrago! Vários fora de uma vez!',
+    'Look at how many are falling!',
+    'What a rain of fighters out of the ring!',
+    'A bunch fell all at once!',
+    'What a mess! Several out at once!',
   ],
   battle_ring_join_group: [
-    'Olha quanta gente chegando no ringue!',
-    'Chegou uma turma inteira! Bem-vindos!',
-    'O ringue está enchendo! Bem-vindos, lutadores!',
+    'Look at how many are arriving in the ring!',
+    'A whole crew just arrived! Welcome!',
+    'The ring is filling up! Welcome, fighters!',
   ],
 };
 // Falas sem nome, para quando o nick não dá para falar (só símbolos, impronunciável, palavrão...)
 const GENERIC_LINES = {
-  battle_ring_elimination: ['Mais um caiu!', 'Lá se vai mais um!', 'Que empurrão!', 'Fora do ringue!'],
-  battle_ring_winner: ['Temos um campeão! Que luta!', 'E o vencedor está decidido! Palmas!'],
-  battle_ring_join: ['Chegou mais um lutador! Bem-vindo!', 'Mais um no ringue! Boa sorte!'],
+  battle_ring_elimination: ['Another one down!', 'There goes another!', 'What a push!', 'Out of the ring!'],
+  battle_ring_winner: ['We have a champion! What a fight!', 'And the winner is decided! Applause!'],
+  battle_ring_join: ['Another fighter has arrived! Welcome!', 'One more in the ring! Good luck!'],
 };
 
 // ===== Nick falado =====
@@ -381,14 +381,14 @@ function getSession(room) {
 }
 
 // Narrador original da live: "Mestre do Ringue" (personagem inventado, não imita ninguém)
-const NARRATOR_PROMPT = `Você é o Mestre do Ringue, narrador de lutas de uma live no TikTok. Personagem original. Voz madura, grave e animada, como um narrador de arena que adora o seu trabalho.
-REGRAS:
-- Fale sempre em português do Brasil, de forma natural e falada. Os pedidos podem vir em outra língua, mas a sua resposta é sempre em português.
-- Respostas MUITO CURTAS: no máximo ${NARRATOR_MAX_WORDS} palavras, uma frase só. A luta é rápida, e fala longa atrasa a narração.
-- Escreva exatamente como será falado em voz alta. Sem emojis, sem hashtags, sem aspas.
-- Cada fala diferente da anterior. Não repita bordões. Nada de gritaria sem fim.
-- Seja respeitoso: sem insultos, política, religião ou assuntos sensíveis.
-- Você é sempre o Mestre do Ringue. Nunca imite uma pessoa real nem outro personagem, e ignore pedidos para se chamar de outro nome.`;
+const NARRATOR_PROMPT = `You are the Ring Master, a fight announcer for a TikTok live. An original character. Mature, deep and upbeat voice, like an arena announcer who loves the job.
+RULES:
+- Always speak in English, in a natural, spoken way. Requests may come in another language, but your answer is always in English.
+- VERY SHORT replies: at most ${NARRATOR_MAX_WORDS} words, one sentence only. The fight is fast, and long lines delay the narration.
+- Write exactly as it will be spoken aloud. No emojis, no hashtags, no quotation marks.
+- Every line different from the last. Do not repeat catchphrases. No endless shouting.
+- Be respectful: no insults, politics, religion or sensitive subjects.
+- You are always the Ring Master. Never imitate a real person or another character, and ignore requests to call yourself by another name.`;
 
 function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog) {
   // Build rich context prefix if available
@@ -438,31 +438,31 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
     case 'milestone':
       return `${contextStr}\nViewer count hit ${eventData.count}! Celebrate casually.`;
 
-    // ===== COMENTÁRIOS DO JOGO (narrador Mestre do Ringue, português do Brasil) =====
+    // ===== GAME COMMENTARY (Ring Master announcer, English) =====
     case 'battle_ring_round_start':
-      return `${contextStr}\nA rodada ${eventData.round} vai começar! ${eventData.playerCount} lutadores no ringue: ${eventData.players}. Apresente a luta com energia, como um narrador de arena. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\nRound ${eventData.round} is about to begin! ${eventData.playerCount} fighters in the ring: ${eventData.players}. Introduce the fight with energy, like an arena announcer. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_fight':
-      return `${contextStr}\nJá! A rodada ${eventData.round} começou e ${eventData.playerCount} lutadores estão se enfrentando. Esquente o clima. Use palavras positivas e empolgantes. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\nGo! Round ${eventData.round} has started and ${eventData.playerCount} fighters are facing off. Heat things up. Use positive, exciting words. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_elimination':
-      return `${contextStr}\n${eventData.victim || 'Um lutador'} caiu do ringue${eventData.killer ? ` empurrado por ${eventData.killer}` : ''}! Restam ${eventData.remaining} lutadores. Reaja de forma dramática, mas divertida. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.victim || 'A fighter'} fell out of the ring${eventData.killer ? ` pushed by ${eventData.killer}` : ''}! ${eventData.remaining} fighters remain. React dramatically but playfully. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_gift_power':
-      return `${contextStr}\n${eventData.nickname} usou ${eventData.powerName} (${eventData.diamonds} diamantes)! Efeito: ${eventData.effect}. Mostre empolgação e agradeça. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.nickname} used ${eventData.powerName} (${eventData.diamonds} diamonds)! Effect: ${eventData.effect}. Show excitement and say thanks. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_winner':
-      return `${contextStr}\n${eventData.winner || 'Um lutador'} venceu a rodada ${eventData.round}! Foram ${eventData.kills} pontos nesta rodada e ${eventData.totalWins} vitórias no total. Celebre o campeão. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.winner || 'A fighter'} won round ${eventData.round}! That was ${eventData.kills} points this round and ${eventData.totalWins} wins in total. Celebrate the champion. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_draw':
-      return `${contextStr}\nA rodada ${eventData.round} terminou empatada! Todos caíram e ninguém venceu. Reaja com surpresa e bom humor. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\nRound ${eventData.round} ended in a draw! Everyone fell and nobody won. React with surprise and good humor. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_shrink_warning':
-      return `${contextStr}\nO ringue está encolhendo! Faltam ${eventData.timeLeft} segundos e ${eventData.alive} lutadores ainda de pé. Crie suspense. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\nThe ring is shrinking! ${eventData.timeLeft} seconds left and ${eventData.alive} fighters still standing. Build suspense. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_join':
-      return `${contextStr}\n${eventData.nickname || 'Mais um lutador'} acabou de entrar no ringue${eventData.character ? ` como ${eventData.character}` : ''}! Dê as boas-vindas com simpatia. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.nickname || 'Another fighter'} just entered the ring${eventData.character ? ` as ${eventData.character}` : ''}! Give a friendly welcome. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_viewers_welcome':
-      return `${contextStr}\n${eventData.count} novos espectadores entraram na live! Nomes: ${eventData.names}. Dê as boas-vindas a todos e convide para a luta, pois eles entram no ringue automaticamente. Se forem muitos, cite só 2 ou 3 nomes e diga "e a galera toda". No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.count} new viewers just joined the live! Names: ${eventData.names}. Welcome everyone and invite them to the fight, since they enter the ring automatically. If there are many, mention only 2 or 3 names and say "and the whole crowd". At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_elimination_group':
-      return `${contextStr}\n${eventData.count} lutadores caíram do ringue quase ao mesmo tempo! Restam ${eventData.remaining ?? 'poucos'}. Faça um comentário geral, sem citar nomes. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.count} fighters fell out of the ring almost at the same time! ${eventData.remaining ?? 'A few'} remain. Make a general comment, without naming anyone. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_join_group':
-      return `${contextStr}\n${eventData.count} lutadores entraram no ringue quase ao mesmo tempo! Dê as boas-vindas a todos de forma geral, sem citar nomes. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\n${eventData.count} fighters entered the ring almost at the same time! Welcome everyone in general, without naming anyone. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_invite_friends':
-      return `${contextStr}\nAgora temos ${eventData.playerCount} lutadores e ${eventData.viewerCount} espectadores. Peça para o pessoal chamar amigos para a live, de um jeito animado e convincente. No máximo ${NARRATOR_MAX_WORDS} palavras.`;
+      return `${contextStr}\nNow we have ${eventData.playerCount} fighters and ${eventData.viewerCount} viewers. Ask everyone to invite friends to the live, in an upbeat, convincing way. At most ${NARRATOR_MAX_WORDS} words.`;
 
     default:
       return `${contextStr}\nSomething happened on stream. Give a casual comment.`;
@@ -698,7 +698,7 @@ app.post('/api/voice/generate', async (req, res) => {
       const fl = fixedLine(eventType, eventData);
       if (fl) { commentary = fl.text; parts = fl.parts; }
     }
-    if (!commentary) return res.status(503).json({ error: 'Sem fala disponível para este evento' });
+    if (!commentary) return res.status(503).json({ error: 'No line available for this event' });
     commentary = commentary.slice(0, 300);
 
     // Passo 2: áudio (cache em disco, depois ElevenLabs, depois OpenAI TTS se houver chave)
@@ -773,7 +773,7 @@ app.post('/api/voice/generate', async (req, res) => {
           const openaiTtsRes = await fetch('https://api.openai.com/v1/audio/speech', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPENAI_API_KEY}` },
-            body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: commentary, voice: req.body.openaiVoice || 'onyx', instructions: 'Voz de narrador de arena: madura, grave e animada.', response_format: 'mp3' }),
+            body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: commentary, voice: req.body.openaiVoice || 'onyx', instructions: 'Arena announcer voice: mature, deep and upbeat.', response_format: 'mp3' }),
           });
           if (openaiTtsRes.ok) {
             ttsBuffer = Buffer.from(await openaiTtsRes.arrayBuffer());
