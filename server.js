@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { createHash } from 'crypto';
+import { FIXED_LINES_POR_LINGUA, GENERIC_LINES_POR_LINGUA, REGRA_IDIOMA, TRECHOS_PROMPT, INSTRUCAO_VOZ, normalizarLingua } from './textos-narrador.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -18,6 +19,9 @@ const io = new Server(server, { cors: { origin: '*' } });
 const PORT = process.env.PORT || 3000;
 const AUTO_CONNECT = process.env.AUTO_CONNECT === 'true';
 const USERNAME = process.env.TIKTOK_USERNAME || '';
+// Idioma padrão do que o público ouve/vê: LINGUA=de (alemão) ou en (inglês, padrão).
+// A página pode pedir outro com ?lang=de / ?lang=en (vale mais que este).
+const LINGUA = normalizarLingua(process.env.LINGUA) || 'en';
 
 // ===== STABILITY: Uncaught Exception Handlers =====
 process.on('uncaughtException', (err) => {
@@ -130,74 +134,15 @@ let voiceBudget = { chars: 0 };
 try { if (existsSync(VOICE_BUDGET_FILE)) voiceBudget = JSON.parse(readFileSync(VOICE_BUDGET_FILE, 'utf-8')); } catch (e) { /* começa do zero */ }
 const voiceSpentUsd = () => (voiceBudget.chars / 1000) * ELEVENLABS_USD_PER_1K;
 function saveVoiceBudget() { try { writeFileSync(VOICE_BUDGET_FILE, JSON.stringify(voiceBudget)); } catch (e) { /* ignora */ } }
-function voiceCacheKey(voiceId, text) { return createHash('sha1').update(`${voiceId}|${text}`).digest('hex'); }
+// Inglês mantém a chave antiga (o cache já gravado continua valendo). Outros idiomas entram na chave,
+// para nunca tocar um áudio de um idioma no lugar do outro.
+function voiceCacheKey(voiceId, text, lang = 'en') {
+  return createHash('sha1').update(lang === 'en' ? `${voiceId}|${text}` : `${voiceId}|${lang}|${text}`).digest('hex');
+}
 
-// Falas prontas do narrador. {campos} são trocados pelos dados do jogo (nome do jogador, personagem...).
+// Falas prontas do narrador: ficam em textos-narrador.js (inglês e alemão). {campos} são trocados pelos dados do jogo.
 // A primeira vez que uma fala exata é dita, o áudio é gerado e guardado em voice-cache/.
 // Nas próximas vezes o mesmo áudio é reaproveitado, sem gastar nada.
-const FIXED_LINES = {
-  battle_ring_round_start: [
-    'Attention, fighters! Another round is about to begin. Get ready!',
-    'Take a deep breath! The ring is ready for another battle.',
-    'Ladies and gentlemen, another round is about to begin! Who takes the glory today?',
-  ],
-  battle_ring_fight: [
-    'Fight! May the strongest win!',
-    'It has begun! Show what you can do!',
-    'Go! The ring is yours!',
-  ],
-  battle_ring_elimination: [
-    '{killer} knocked {victim} out of the ring! What a push!',
-    '{victim} fell! {killer} shows no mercy!',
-    '{victim} went flying out of the ring!',
-    'There goes {victim}! Off the arena!',
-    '{victim} is out! Ouch, that hurt!',
-  ],
-  battle_ring_winner: [
-    '{winner} is the champion of this round! What a fight!',
-    'Applause for {winner}! A well-earned win!',
-    'The victory belongs to {winner}! Well done!',
-  ],
-  battle_ring_draw: [
-    'A draw! Nobody is left standing. What a crazy round!',
-    'Everybody fell! That gave me goosebumps!',
-  ],
-  battle_ring_shrink_warning: [
-    'Careful! The ring is shrinking!',
-    'Space is running out! Who can hold on?',
-  ],
-  battle_ring_join: [
-    '{nickname} entered the ring as {character}! Good luck!',
-    '{nickname} has arrived as {character}! Welcome!',
-    '{nickname} is here for the brawl! Welcome to the ring!',
-  ],
-  battle_ring_viewers_welcome: [
-    'Welcome, everyone! Step into the ring and show your strength!',
-    'Look at the crowd arriving! The ring is yours, let\'s fight!',
-  ],
-  battle_ring_invite_friends: [
-    'Call your friends to the live! The more people, the more fights!',
-    'Share the live with your crew! There\'s still room in the ring!',
-  ],
-  // Vários acontecimentos juntos viram uma fala só, sem nomes (o jogo agrupa antes de pedir)
-  battle_ring_elimination_group: [
-    'Look at how many are falling!',
-    'What a rain of fighters out of the ring!',
-    'A bunch fell all at once!',
-    'What a mess! Several out at once!',
-  ],
-  battle_ring_join_group: [
-    'Look at how many are arriving in the ring!',
-    'A whole crew just arrived! Welcome!',
-    'The ring is filling up! Welcome, fighters!',
-  ],
-};
-// Falas sem nome, para quando o nick não dá para falar (só símbolos, impronunciável, palavrão...)
-const GENERIC_LINES = {
-  battle_ring_elimination: ['Another one down!', 'There goes another!', 'What a push!', 'Out of the ring!'],
-  battle_ring_winner: ['We have a champion! What a fight!', 'And the winner is decided! Applause!'],
-  battle_ring_join: ['Another fighter has arrived! Welcome!', 'One more in the ring! Good luck!'],
-};
 
 // ===== Nick falado =====
 // Deixa o nick fácil de falar. Devolve null quando não dá para falar (aí a fala sai sem o nome).
@@ -207,8 +152,12 @@ const GENERIC_LINES = {
 // - letras repetidas demais são encurtadas (ex.: "Brunooooo" vira "Brunoo")
 // - sem vogal, com menos de 2 letras, com 5 consoantes seguidas ou palavrão: null
 const NICK_MAX_CHARS = 18;
-const BAD_WORDS_LONG = ['porra', 'caralho', 'merda', 'buceta', 'viado', 'arrombad', 'piroca', 'xota', 'bosta', 'cacete', 'desgraca', 'fuck', 'shit', 'bitch', 'pussy', 'nigg', 'vagina'];
-const BAD_WORDS_SHORT = ['cu', 'fdp', 'pqp', 'vsf', 'tnc', 'krl', 'pau', 'cuzao', 'ass', 'dick', 'puta', 'puto', 'foda', 'rola', 'penis'];
+const BAD_WORDS_LONG = ['porra', 'caralho', 'merda', 'buceta', 'viado', 'arrombad', 'piroca', 'xota', 'bosta', 'cacete', 'desgraca', 'fuck', 'shit', 'bitch', 'pussy', 'nigg', 'vagina',
+  // alemão
+  'scheis', 'fotze', 'hurensohn', 'wichser', 'arschloch', 'schlampe', 'missgeburt', 'spast', 'hitler'];
+const BAD_WORDS_SHORT = ['cu', 'fdp', 'pqp', 'vsf', 'tnc', 'krl', 'pau', 'cuzao', 'ass', 'dick', 'puta', 'puto', 'foda', 'rola', 'penis',
+  // alemão
+  'arsch', 'hure', 'fick', 'ficken', 'nutte', 'kacke', 'pisser', 'nazi'];
 function speakableName(raw) {
   if (raw == null) return null;
   let n = String(raw).normalize('NFC');
@@ -248,12 +197,14 @@ function sanitizeEventNames(data) {
 // No modo 'misto', estes eventos usam o LLM (falas mais personalizadas). Os demais usam falas prontas.
 const AI_EVENTS = new Set(['battle_ring_winner', 'battle_ring_viewers_welcome', 'battle_ring_invite_friends']);
 const recentFixedLines = [];
-function fixedLine(eventType, data) {
-  const pool = FIXED_LINES[eventType];
+function fixedLine(eventType, data, lang = LINGUA) {
+  const linhas = FIXED_LINES_POR_LINGUA[lang] || FIXED_LINES_POR_LINGUA.en;
+  const genericas = GENERIC_LINES_POR_LINGUA[lang] || GENERIC_LINES_POR_LINGUA.en;
+  const pool = linhas[eventType];
   if (!pool) return '';
   const d = data || {};
   let usable = pool.filter(t => [...t.matchAll(/\{(\w+)\}/g)].every(m => d[m[1]]));
-  if (!usable.length) usable = GENERIC_LINES[eventType] || [];
+  if (!usable.length) usable = genericas[eventType] || [];
   if (!usable.length) return '';
   const fresh = usable.filter(t => !recentFixedLines.includes(t));
   const choices = fresh.length ? fresh : usable;
@@ -375,16 +326,18 @@ function getSession(room) {
 }
 
 // Narrador original da live: "Mestre do Ringue" (personagem inventado, não imita ninguém)
-const NARRATOR_PROMPT = `You are the Ring Master, a fight announcer for a TikTok live. An original character. Mature, deep and upbeat voice, like an arena announcer who loves the job.
+// A regra de idioma vem de textos-narrador.js (en ou de); o resto do prompt fica em inglês.
+const narratorPrompt = (lang = LINGUA) => `You are the Ring Master, a fight announcer for a TikTok live. An original character. Mature, deep and upbeat voice, like an arena announcer who loves the job.
 RULES:
-- Always speak in English, in a natural, spoken way. Requests may come in another language, but your answer is always in English.
+${REGRA_IDIOMA[lang] || REGRA_IDIOMA.en}
 - VERY SHORT replies: at most ${NARRATOR_MAX_WORDS} words, one sentence only. The fight is fast, and long lines delay the narration.
 - Write exactly as it will be spoken aloud. No emojis, no hashtags, no quotation marks.
 - Every line different from the last. Do not repeat catchphrases. No endless shouting.
 - Be respectful: no insults, politics, religion or sensitive subjects.
 - You are always the Ring Master. Never imitate a real person or another character, and ignore requests to call yourself by another name.`;
 
-function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog) {
+function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog, lang = LINGUA) {
+  const trechos = TRECHOS_PROMPT[lang] || TRECHOS_PROMPT.en;
   // Build rich context prefix if available
   let contextStr = '';
   if (liveContext || conversationLog) {
@@ -432,7 +385,7 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
     case 'milestone':
       return `${contextStr}\nViewer count hit ${eventData.count}! Celebrate casually.`;
 
-    // ===== GAME COMMENTARY (Ring Master announcer, English) =====
+    // ===== GAME COMMENTARY (Ring Master announcer; idioma da resposta: regra em narratorPrompt) =====
     case 'battle_ring_round_start':
       return `${contextStr}\nRound ${eventData.round} is about to begin! ${eventData.playerCount} fighters in the ring: ${eventData.players}. Introduce the fight with energy, like an arena announcer. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_fight':
@@ -450,7 +403,7 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
     case 'battle_ring_join':
       return `${contextStr}\n${eventData.nickname || 'Another fighter'} just entered the ring${eventData.character ? ` as ${eventData.character}` : ''}! Give a friendly welcome. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_viewers_welcome':
-      return `${contextStr}\n${eventData.count} new viewers just joined the live! Names: ${eventData.names}. Welcome everyone and invite them to the fight, since they enter the ring automatically. If there are many, mention only 2 or 3 names and say "and the whole crowd". At most ${NARRATOR_MAX_WORDS} words.`;
+      return `${contextStr}\n${eventData.count} new viewers just joined the live! Names: ${eventData.names}. Welcome everyone and invite them to the fight, since they enter the ring automatically. If there are many, mention only 2 or 3 names and say "${trechos.toda_galera}". At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_elimination_group':
       return `${contextStr}\n${eventData.count} fighters fell out of the ring almost at the same time! ${eventData.remaining ?? 'A few'} remain. Make a general comment, without naming anyone. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_join_group':
@@ -484,7 +437,14 @@ app.get('/api/config', (req, res) => {
     connected: session ? session.connectionState.connected : false,
     room: session ? session.username : '',
     autoConnect: AUTO_CONNECT,
+    lingua: LINGUA,
   });
+});
+
+// Idioma padrão para a página do jogo (carregado antes de /textos.js). ?lang= no endereço da página vale mais.
+app.get('/api/lingua.js', (req, res) => {
+  res.type('application/javascript').set('Cache-Control', 'no-cache');
+  res.send(`window.LINGUA_PADRAO = ${JSON.stringify(LINGUA)};\n`);
 });
 
 // GET /api/auto-connect — Get auto-connect status
@@ -601,7 +561,8 @@ app.get('/api/proxy-image', async (req, res) => {
 });
 
 // Escreve a fala com o LLM (Claude ou OpenAI). Devolve '' se falhar.
-async function writeLineWithLLM(userPrompt, session) {
+async function writeLineWithLLM(userPrompt, session, lang = LINGUA) {
+  const NARRATOR_PROMPT = narratorPrompt(lang);
   try {
     if (LLM_PROVIDER === 'anthropic') {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -631,9 +592,9 @@ async function writeLineWithLLM(userPrompt, session) {
 
 // Gera (ou lê do cache) o áudio de um trecho. prev/next dão contexto ao ElevenLabs para a entonação combinar com o resto da frase.
 // Lança { budget: true } se estourar o limite de gasto estimado.
-async function synthPart(voiceId, text, prev, next, session, isName) {
+async function synthPart(voiceId, text, prev, next, session, isName, lang = 'en') {
   // Trecho fixo: chave só pelo texto (serve para qualquer jogador). Nome: chave inclui o entorno da frase.
-  const key = voiceCacheKey(voiceId, isName ? text + '|' + (prev || '').slice(-40) + '|' + (next || '').slice(0, 40) : text);
+  const key = voiceCacheKey(voiceId, isName ? text + '|' + (prev || '').slice(-40) + '|' + (next || '').slice(0, 40) : text, lang);
   const file = join(VOICE_CACHE_DIR, key + '.mp3');
   if (existsSync(file)) { try { return { buf: readFileSync(file), hit: true }; } catch (e) { /* gera de novo */ } }
   if (ELEVENLABS_CACHE_ONLY) throw { nocache: true };
@@ -656,18 +617,20 @@ async function synthPart(voiceId, text, prev, next, session, isName) {
   return { buf, hit: false };
 }
 
-// Garante fala curta (até ~90 letras): corta na primeira frase completa ou no último espaço
-function shortenLine(t) {
+// Garante fala curta (até ~90 letras): corta na primeira frase completa ou no último espaço.
+// Alemão usa palavras mais longas: ganha 20% a mais de letras para a mesma fala.
+function shortenLine(t, lang = 'en') {
+  const max = lang === 'de' ? Math.round(NARRATOR_MAX_CHARS * 1.2) : NARRATOR_MAX_CHARS;
   t = String(t || '').replace(/\s+/g, ' ').trim();
-  if (t.length <= NARRATOR_MAX_CHARS) return t;
-  const m = t.slice(0, NARRATOR_MAX_CHARS + 1).match(/^(.*[.!?])\s/);
+  if (t.length <= max) return t;
+  const m = t.slice(0, max + 1).match(/^(.*[.!?])\s/);
   if (m && m[1].length >= 25) return m[1];
-  return t.slice(0, NARRATOR_MAX_CHARS).replace(/\s+\S*$/, '') + '!';
+  return t.slice(0, max).replace(/\s+\S*$/, '') + '!';
 }
 
 // GET /api/voice/budget — quanto do limite de teste já foi usado
 app.get('/api/voice/budget', (req, res) => {
-  res.json({ cacheOnly: ELEVENLABS_CACHE_ONLY, mode: NARRATOR_MODE, llm: LLM_PROVIDER, spentUsd: +voiceSpentUsd().toFixed(4), limitUsd: ELEVENLABS_BUDGET_USD, chars: voiceBudget.chars });
+  res.json({ cacheOnly: ELEVENLABS_CACHE_ONLY, mode: NARRATOR_MODE, llm: LLM_PROVIDER, lingua: LINGUA, spentUsd: +voiceSpentUsd().toFixed(4), limitUsd: ELEVENLABS_BUDGET_USD, chars: voiceBudget.chars });
 });
 
 // POST /api/voice/generate — fala do narrador (pronta ou escrita pelo LLM) + voz, com cache em disco e limite de gasto
@@ -680,6 +643,7 @@ app.post('/api/voice/generate', async (req, res) => {
   try {
     const { eventType, recentContext, liveContext, viewerProfile, conversationLog, room, voiceId } = req.body;
     const eventData = sanitizeEventNames(req.body.eventData);
+    const lang = normalizarLingua(req.body.lang) || LINGUA; // idioma da página (?lang=) ou LINGUA do .env
     const session = getSession(room);
     const hasLLM = LLM_PROVIDER === 'anthropic' ? !!ANTHROPIC_API_KEY : !!OPENAI_API_KEY;
     const wantAI = NARRATOR_MODE === 'ia' || (NARRATOR_MODE === 'misto' && AI_EVENTS.has(eventType));
@@ -687,13 +651,13 @@ app.post('/api/voice/generate', async (req, res) => {
     // Passo 1: texto da fala
     let commentary = '';
     if (wantAI && hasLLM) {
-      const userPrompt = buildCommentaryPrompt(eventType, eventData || {}, recentContext || [], liveContext, viewerProfile, conversationLog);
-      commentary = await writeLineWithLLM(userPrompt, session);
-      commentary = shortenLine(commentary);
+      const userPrompt = buildCommentaryPrompt(eventType, eventData || {}, recentContext || [], liveContext, viewerProfile, conversationLog, lang);
+      commentary = await writeLineWithLLM(userPrompt, session, lang);
+      commentary = shortenLine(commentary, lang);
     }
     let parts = null;
     if (!commentary) {
-      const fl = fixedLine(eventType, eventData);
+      const fl = fixedLine(eventType, eventData, lang);
       if (fl) { commentary = fl.text; parts = fl.parts; }
     }
     if (!commentary) return res.status(503).json({ error: 'No line available for this event' });
@@ -701,7 +665,7 @@ app.post('/api/voice/generate', async (req, res) => {
 
     // Passo 2: áudio (cache em disco, depois ElevenLabs, depois OpenAI TTS se houver chave)
     const selectedVoice = voiceId || ELEVENLABS_VOICE_ID;
-    const cacheFile = join(VOICE_CACHE_DIR, voiceCacheKey(selectedVoice, commentary) + '.mp3');
+    const cacheFile = join(VOICE_CACHE_DIR, voiceCacheKey(selectedVoice, commentary, lang) + '.mp3');
     let ttsBuffer = null;
     let cacheHit = false;
     if (existsSync(cacheFile)) {
@@ -717,7 +681,7 @@ app.post('/api/voice/generate', async (req, res) => {
           if (!/[\p{L}\p{N}]/u.test(t)) continue;
           const prev = parts.slice(0, i).map(x => x.text).join('');
           const next = parts.slice(i + 1).map(x => x.text).join('');
-          const r = await synthPart(selectedVoice, t, prev, next, session, parts[i].name);
+          const r = await synthPart(selectedVoice, t, prev, next, session, parts[i].name, lang);
           if (!r.hit) allHit = false;
           bufs.push(r.buf);
         }
@@ -771,7 +735,7 @@ app.post('/api/voice/generate', async (req, res) => {
           const openaiTtsRes = await fetch('https://api.openai.com/v1/audio/speech', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPENAI_API_KEY}` },
-            body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: commentary, voice: req.body.openaiVoice || 'onyx', instructions: 'Arena announcer voice: mature, deep and upbeat.', response_format: 'mp3' }),
+            body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: commentary, voice: req.body.openaiVoice || 'onyx', instructions: INSTRUCAO_VOZ[lang] || INSTRUCAO_VOZ.en, response_format: 'mp3' }),
           });
           if (openaiTtsRes.ok) {
             ttsBuffer = Buffer.from(await openaiTtsRes.arrayBuffer());
@@ -789,7 +753,8 @@ app.post('/api/voice/generate', async (req, res) => {
     res.set('Content-Type', 'audio/mpeg');
     res.set('X-Commentary-Text', encodeURIComponent(commentary));
     res.set('X-Voice-Cache', cacheHit ? 'hit' : 'miss');
-    res.set('Access-Control-Expose-Headers', 'X-Commentary-Text, X-Voice-Cache');
+    res.set('X-Voice-Lang', lang);
+    res.set('Access-Control-Expose-Headers', 'X-Commentary-Text, X-Voice-Cache, X-Voice-Lang');
     res.send(ttsBuffer);
   } catch (err) {
     console.error('Voice generate error:', err);
@@ -1325,6 +1290,7 @@ server.listen(PORT, '0.0.0.0', () => {
 ║   Auto-Connect: ${AUTO_CONNECT ? 'Enabled ✅' : 'Disabled ❌'}                ║
 ╚══════════════════════════════════════════════╝
   `);
+  console.log(`🌐 Idioma padrão (LINGUA): ${LINGUA === 'de' ? 'de (alemão)' : 'en (inglês)'} — a página pode trocar com ?lang=de ou ?lang=en`);
 });
 // Auto-connect to TikTok Live if enabled
 if (AUTO_CONNECT && USERNAME) {

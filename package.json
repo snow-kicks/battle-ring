@@ -8,7 +8,8 @@
     "dev": "node --watch server.js",
     "teste": "PORT=3055 AUTO_CONNECT=false TIKTOK_USERNAME= ELEVENLABS_CACHE_ONLY=1 ELEVENLABS_API_KEY= ANTHROPIC_API_KEY= OPENAI_API_KEY= EULER_API_KEY= node server.js",
     "ponte": "PORT=5051 AUTO_CONNECT=false TIKTOK_USERNAME= node server.js",
-    "check": "node --check server.js && node --check public/elenco-cartum.js",
+    "check": "node --check server.js && node --check public/elenco-cartum.js && node --check textos-narrador.js && node --check public/textos.js && node --check tools/testar-idiomas.js",
+    "testar-idiomas": "node tools/testar-idiomas.js",
     "otimizar-modelos": "python3 tools/otimizar-glb.py"
   },
   "keywords": [
