@@ -15,3 +15,6 @@ public/versao.txt
 # Arquivos do macOS e configuração local de testes do Claude
 .DS_Store
 .claude/
+
+# Cópias dos modelos originais, antes de tools/otimizar-glb.py
+assets-originais/
