@@ -22,12 +22,9 @@ Game pertarungan 3D real-time untuk TikTok Live. Viewer menjadi karakter dan ber
 | 🌪️ Big (100-499💎) | Shockwave Slam | Tornado + petir + AoE knockback kuat |
 | ☄️ VIP (500+💎) | Meteor Spin | Meteor jatuh + nuke semua pemain |
 
-### 🤖 Bot System
-- **Auto-start** — Bot spawn otomatis dalam 5 detik jika tidak ada viewer
-- **Auto-fill** — Jika kurang dari 3 pemain, bot langsung spawn
-- **130+ nama Indonesia** — Budi, Andi, Sari, Rizky, Sultan_Battle, dll
-- **Karakter random** — DJT, NEO, VP, atau Soldier
-- **Auto-respawn** — Jika semua bot mati, spawn bot baru (max 5× per round)
+### 👥 Pemain
+- **Tanpa bot** — Semua petarung adalah penonton live (join, like, komentar, follow, share, atau gift)
+- **Minimal 2 pemain** — Dengan 0 atau 1 pemain, arena menunggu (WAITING, penghitung `1/2`)
 
 ### 🎤 TTS Banter System
 - **220+ dialog** dalam 23 kategori (sapaan, taunt, humor, motivasi, CTA, dll)
@@ -123,6 +120,31 @@ http://localhost:5051/overlay
 ```
 - Tambahkan sebagai Browser Source di OBS
 - Ukuran: 1080x1920 (portrait) atau sesuaikan
+
+## 🌐 Idioma / Language
+
+O jogo roda em **inglês (padrão)** ou **alemão**. Vale para tudo que o público vê e ouve: textos da tela, avisos,
+faixas, vozes do navegador (anunciante e conversa dos lutadores) e falas do narrador (prontas ou escritas pela IA).
+
+| Como | Exemplo | Vale para |
+|------|---------|-----------|
+| Parâmetro `lang` no endereço | `http://localhost:5051/sumo?lang=de` | a página (e as falas do narrador pedidas por ela) |
+| Variável `LINGUA` no `.env` | `LINGUA=de` | padrão do servidor, quando o endereço não tem `lang` |
+
+- Se os dois existirem, **o `lang` do endereço vence** (`?lang=en` com `LINGUA=de` sai em inglês).
+- Sem nenhum dos dois: inglês. Valores aceitos: `de` e `en`.
+- Dentro do Canhão de Avatar: `http://HOST:5051/sumo?ponte=canhao&aviso=0&lang=de`.
+- Em alemão, as vozes do navegador procuram uma voz `de-DE` (Anna, Markus, Google Deutsch, Microsoft Katja/Conrad…).
+  Se o computador não tiver voz alemã instalada, o navegador escolhe pela língua `de-DE`.
+- O cache de áudio do narrador (`voice-cache/`) é separado por idioma: em alemão nunca toca áudio em inglês.
+  Com `ELEVENLABS_CACHE_ONLY=1` (ex.: `npm run teste`), falas em alemão ainda sem áudio salvo ficam mudas.
+- No chat, **"fast"** e **"schnell"** fazem o mesmo (mais golpes).
+- Textos da página: `public/textos.js`. Falas do narrador do servidor: `textos-narrador.js`.
+  Para conferir que inglês e alemão têm as mesmas chaves: `npm run testar-idiomas`
+  (ou `node tools/testar-idiomas.js http://127.0.0.1:3055` com o servidor de teste rodando).
+
+The game runs in **English (default)** or **German**: add `?lang=de` to the game URL, or set `LINGUA=de` in `.env`
+for the server default. The URL parameter wins over `LINGUA`.
 
 ## 🏗️ Arsitektur
 
@@ -231,7 +253,6 @@ TikTok Live → tiktok-live-connector → Node.js Server → Socket.IO → Brows
 ### Game lag/stutter
 - Pastikan browser tidak banyak tab
 - Cek FPS di Chrome DevTools → Performance
-- Kurangi jumlah bot jika terlalu banyak
 
 ### Server crash
 - Cek logs: `pm2 logs battle-ring --lines 50`

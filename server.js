@@ -5,7 +5,9 @@ import { Server } from 'socket.io';
 import { TikTokLiveConnection, SignConfig } from 'tiktok-live-connector';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { createHash } from 'crypto';
+import { FIXED_LINES_POR_LINGUA, GENERIC_LINES_POR_LINGUA, REGRA_IDIOMA, TRECHOS_PROMPT, INSTRUCAO_VOZ, normalizarLingua } from './textos-narrador.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,7 +18,10 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 const PORT = process.env.PORT || 3000;
 const AUTO_CONNECT = process.env.AUTO_CONNECT === 'true';
-const USERNAME = process.env.TIKTOK_USERNAME || 'broneotodak';
+const USERNAME = process.env.TIKTOK_USERNAME || '';
+// Idioma padrão do que o público ouve/vê: LINGUA=de (alemão) ou en (inglês, padrão).
+// A página pode pedir outro com ?lang=de / ?lang=en (vale mais que este).
+const LINGUA = normalizarLingua(process.env.LINGUA) || 'en';
 
 // ===== STABILITY: Uncaught Exception Handlers =====
 process.on('uncaughtException', (err) => {
@@ -72,6 +77,9 @@ function gracefulShutdown(signal) {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
+// Log por evento do TikTok (📡 e 📷): desligado por padrão, pois roda a cada like/chat. Ligue com LOG_EVENTOS=1.
+const LOG_EVENTOS = process.env.LOG_EVENTOS === '1';
+
 // ===== STABILITY: Memory Leak Prevention =====
 const memoryCleanupInterval = setInterval(() => {
   const memUsage = process.memoryUsage();
@@ -89,7 +97,8 @@ const memoryCleanupInterval = setInterval(() => {
     if (session.lastActivity && (now - session.lastActivity) > STALE_TIMEOUT) {
       console.log(`🧹 Cleaning stale session: ${key}`);
       try {
-        if (session.connection) session.connection.disconnect();
+        if (session.fecharConexao) session.fecharConexao(); // desliga também a reconexão automática
+        else if (session.connection) session.connection.disconnect();
       } catch (e) { /* ignore */ }
       sessions.delete(key);
     }
@@ -98,8 +107,120 @@ const memoryCleanupInterval = setInterval(() => {
 
 // ===== AI Voice Avatar =====
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+// Quem escreve as falas do narrador: 'anthropic' (Claude) ou 'openai'. Padrão: Claude se houver chave dele.
+const LLM_PROVIDER = (process.env.LLM_PROVIDER || (ANTHROPIC_API_KEY ? 'anthropic' : 'openai')).toLowerCase();
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY || '';
-const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'yXG8bh6LkPVmQb2P2UdE'; // Neo Todak - cloned voice
+// Voz padrão: "Adam" (voz pronta do ElevenLabs, masculina, grave, de narrador). Troque no .env se quiser outra.
+const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'pNInz6obpgDQGcFmaJgB';
+// Modo do narrador: 'misto' (padrão: falas prontas nos eventos repetitivos, Claude/OpenAI nos especiais),
+// 'fixo' (só falas prontas, sem LLM) ou 'ia' (sempre LLM).
+// NARRATOR_MODE: 0 = sem IA (só falas prontas), 1 = híbrido (prontas + IA em vitória/boas-vindas/convite), 2 = tudo IA.
+// Também aceita os nomes: fixo, misto, ia. Padrão: 0.
+// Tamanho das falas escritas pela IA (modos 1 e 2). Fala longa atrasa a narração.
+const NARRATOR_MAX_WORDS = parseInt(process.env.NARRATOR_MAX_WORDS || '12', 10);
+const NARRATOR_MAX_CHARS = parseInt(process.env.NARRATOR_MAX_CHARS || '90', 10);
+const NARRATOR_MODE = ({ '0': 'fixo', fixo: 'fixo', '1': 'misto', misto: 'misto', hibrido: 'misto', 'híbrido': 'misto', '2': 'ia', ia: 'ia' })[String(process.env.NARRATOR_MODE ?? '0').trim().toLowerCase()] || 'fixo';
+// Limite de gasto ESTIMADO do ElevenLabs (por caracteres). Não é a cobrança real da sua conta.
+const ELEVENLABS_BUDGET_USD = parseFloat(process.env.ELEVENLABS_BUDGET_USD || '1');
+const ELEVENLABS_USD_PER_1K = parseFloat(process.env.ELEVENLABS_USD_PER_1K_CHARS || '0.30');
+// ELEVENLABS_CACHE_ONLY=1: só toca falas já salvas no cache. Nunca chama o ElevenLabs (gasto zero). Bom para ensaiar.
+const ELEVENLABS_CACHE_ONLY = /^(1|true|sim)$/i.test(process.env.ELEVENLABS_CACHE_ONLY || '');
+const VOICE_CACHE_DIR = join(__dirname, 'voice-cache');
+const VOICE_BUDGET_FILE = join(VOICE_CACHE_DIR, 'budget.json');
+if (!existsSync(VOICE_CACHE_DIR)) mkdirSync(VOICE_CACHE_DIR, { recursive: true });
+let voiceBudget = { chars: 0 };
+try { if (existsSync(VOICE_BUDGET_FILE)) voiceBudget = JSON.parse(readFileSync(VOICE_BUDGET_FILE, 'utf-8')); } catch (e) { /* começa do zero */ }
+const voiceSpentUsd = () => (voiceBudget.chars / 1000) * ELEVENLABS_USD_PER_1K;
+function saveVoiceBudget() { try { writeFileSync(VOICE_BUDGET_FILE, JSON.stringify(voiceBudget)); } catch (e) { /* ignora */ } }
+// Inglês mantém a chave antiga (o cache já gravado continua valendo). Outros idiomas entram na chave,
+// para nunca tocar um áudio de um idioma no lugar do outro.
+function voiceCacheKey(voiceId, text, lang = 'en') {
+  return createHash('sha1').update(lang === 'en' ? `${voiceId}|${text}` : `${voiceId}|${lang}|${text}`).digest('hex');
+}
+
+// Falas prontas do narrador: ficam em textos-narrador.js (inglês e alemão). {campos} são trocados pelos dados do jogo.
+// A primeira vez que uma fala exata é dita, o áudio é gerado e guardado em voice-cache/.
+// Nas próximas vezes o mesmo áudio é reaproveitado, sem gastar nada.
+
+// ===== Nick falado =====
+// Deixa o nick fácil de falar. Devolve null quando não dá para falar (aí a fala sai sem o nome).
+// - _ . - viram espaço; emojis e símbolos saem
+// - números: se o nick tiver mais de 2 algarismos, todos saem (ex.: Soldier_4904 vira "Soldier"),
+//   porque "quatro mil novecentos e quatro" atrasaria muito a fala
+// - letras repetidas demais são encurtadas (ex.: "Brunooooo" vira "Brunoo")
+// - sem vogal, com menos de 2 letras, com 5 consoantes seguidas ou palavrão: null
+const NICK_MAX_CHARS = 18;
+const BAD_WORDS_LONG = ['porra', 'caralho', 'merda', 'buceta', 'viado', 'arrombad', 'piroca', 'xota', 'bosta', 'cacete', 'desgraca', 'fuck', 'shit', 'bitch', 'pussy', 'nigg', 'vagina',
+  // alemão
+  'scheis', 'fotze', 'hurensohn', 'wichser', 'arschloch', 'schlampe', 'missgeburt', 'spast', 'hitler'];
+const BAD_WORDS_SHORT = ['cu', 'fdp', 'pqp', 'vsf', 'tnc', 'krl', 'pau', 'cuzao', 'ass', 'dick', 'puta', 'puto', 'foda', 'rola', 'penis',
+  // alemão
+  'arsch', 'hure', 'fick', 'ficken', 'nutte', 'kacke', 'pisser', 'nazi'];
+function speakableName(raw) {
+  if (raw == null) return null;
+  let n = String(raw).normalize('NFC');
+  n = n.replace(/[_.\-]+/g, ' ').replace(/[^\p{L}\p{N} ]/gu, ' ');
+  const digits = (n.match(/\p{N}/gu) || []).length;
+  if (digits > 2) n = n.replace(/\p{N}+/gu, ' ');
+  n = n.replace(/(\p{L})\1{2,}/gu, '$1$1');
+  n = n.replace(/\s+/g, ' ').trim();
+  // tira enfeites ("xX", "Xx") e pedaços sem vogal (ex.: "sergio hlb" vira "sergio"), se sobrar outra palavra
+  const semAcento = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let words = n.split(' ').filter(w => !/^x+$/i.test(w));
+  const comVogal = words.filter(w => /[aeiouy]/.test(semAcento(w)));
+  if (comVogal.length) words = words.filter(w => /[aeiouy]/.test(semAcento(w)) || /^\p{N}+$/u.test(w));
+  n = words.join(' ');
+  if (n.length > NICK_MAX_CHARS) n = n.split(' ').reduce((acc, w) => (acc + ' ' + w).trim().length <= NICK_MAX_CHARS ? (acc + ' ' + w).trim() : acc, '');
+  const letters = (n.match(/\p{L}/gu) || []).length;
+  if (letters < 2) return null;
+  const plain = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (!/[aeiouy]/.test(plain)) return null;
+  if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(plain.replace(/\s/g, ''))) return null;
+  const leet = plain.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't');
+  const glued = leet.replace(/\s/g, '');
+  if (BAD_WORDS_LONG.some(w => glued.includes(w))) return null;
+  if (leet.split(' ').some(w => BAD_WORDS_SHORT.includes(w))) return null;
+  return n;
+}
+// Limpa os nomes de um evento. Nome impronunciável vira null (a fala escolhida não terá esse nome).
+function sanitizeEventNames(data) {
+  const d = { ...(data || {}) };
+  for (const k of ['victim', 'killer', 'winner', 'nickname']) if (k in d) d[k] = speakableName(d[k]);
+  if (typeof d.names === 'string') {
+    const ok = d.names.split(',').map(x => speakableName(x.trim())).filter(Boolean);
+    d.names = ok.join(', ');
+  }
+  return d;
+}
+// No modo 'misto', estes eventos usam o LLM (falas mais personalizadas). Os demais usam falas prontas.
+const AI_EVENTS = new Set(['battle_ring_winner', 'battle_ring_viewers_welcome', 'battle_ring_invite_friends']);
+const recentFixedLines = [];
+function fixedLine(eventType, data, lang = LINGUA) {
+  const linhas = FIXED_LINES_POR_LINGUA[lang] || FIXED_LINES_POR_LINGUA.en;
+  const genericas = GENERIC_LINES_POR_LINGUA[lang] || GENERIC_LINES_POR_LINGUA.en;
+  const pool = linhas[eventType];
+  if (!pool) return '';
+  const d = data || {};
+  let usable = pool.filter(t => [...t.matchAll(/\{(\w+)\}/g)].every(m => d[m[1]]));
+  if (!usable.length) usable = genericas[eventType] || [];
+  if (!usable.length) return '';
+  const fresh = usable.filter(t => !recentFixedLines.includes(t));
+  const choices = fresh.length ? fresh : usable;
+  const tpl = choices[Math.floor(Math.random() * choices.length)];
+  recentFixedLines.push(tpl);
+  if (recentFixedLines.length > 5) recentFixedLines.shift();
+  const clean = k => String(d[k]).replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 24);
+  const text = tpl.replace(/\{(\w+)\}/g, (_, k) => clean(k));
+  // Partes: trechos fixos (iguais para todo mundo, ficam em cache) e nomes (gerados uma vez por nome)
+  const parts = tpl.split(/(\{\w+\})/).filter(x => x !== '').map(x => {
+    const m = x.match(/^\{(\w+)\}$/);
+    return m ? { name: true, text: clean(m[1]) } : { name: false, text: x };
+  });
+  return { text, parts };
+}
+
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
@@ -157,7 +278,7 @@ class StreamSession {
     this.viewers = new Map();      // Isolated viewer tracking
     this.connection = null;        // TikTok live connection
     this.connectionState = { connected: false, roomId: null, error: null };
-    this.cost = { openaiTokens: 0, elevenlabsChars: 0, voiceCalls: 0 };
+    this.cost = { openaiTokens: 0, anthropicTokens: 0, elevenlabsChars: 0, voiceCalls: 0 };
     this.createdAt = Date.now();
     this.demoActive = false;
     this.demoInterval = null;
@@ -165,11 +286,6 @@ class StreamSession {
     this.demoStopped = false;
     this.demoViewerIdx = 0;
     this.demoViewerCount = 0;
-    this.botsActive = false;
-    this.botInterval = null;
-    this.botActionInterval = null;
-    this.botJoinTimer = null;
-    this.botJoinIdx = 0;
   }
 
   toJSON() {
@@ -183,7 +299,6 @@ class StreamSession {
       costEstimate: this.getCostEstimate(),
       createdAt: this.createdAt,
       demoActive: this.demoActive,
-      botsActive: this.botsActive,
     };
   }
 
@@ -194,8 +309,9 @@ class StreamSession {
     const elevenlabsCost = (this.cost.elevenlabsChars / 1000) * 0.30;
     return {
       openai: `$${openaiCost.toFixed(4)}`,
+      anthropic: `${this.cost.anthropicTokens} tokens`,
       elevenlabs: `$${elevenlabsCost.toFixed(4)}`,
-      total: `$${(openaiCost + elevenlabsCost).toFixed(4)}`,
+      total: `$${(openaiCost + elevenlabsCost).toFixed(4)} (sem contar Claude)`,
     };
   }
 }
@@ -209,59 +325,19 @@ function getSession(room) {
   return sessions.get(room) || null;
 }
 
-// Neo's personality — loaded from Digital Twin on startup, with hardcoded fallback
-let NEO_PERSONALITY_PROMPT = `You ARE Neo Todak (Ahmad Fadli). You're the CEO of Todak Studios and VP of Todak Gaming, streaming live on TikTok. You speak casual Manglish — mix Malay and English the way Malaysian friends actually talk. You're from Cyberjaya. You love AI, gaming, and tech. You're an ambivert — chill but can get hype. Your humor is dry and real, never cringe. Keep responses SHORT — 10 to 25 words max. Sound like a real person talking, NOT reading a script. Vary your language naturally — don't repeat the same slang. No emojis. Write exactly how it should be SPOKEN out loud.`;
+// Narrador original da live: "Mestre do Ringue" (personagem inventado, não imita ninguém)
+// A regra de idioma vem de textos-narrador.js (en ou de); o resto do prompt fica em inglês.
+const narratorPrompt = (lang = LINGUA) => `You are the Ring Master, a fight announcer for a TikTok live. An original character. Mature, deep and upbeat voice, like an arena announcer who loves the job.
+RULES:
+${REGRA_IDIOMA[lang] || REGRA_IDIOMA.en}
+- VERY SHORT replies: at most ${NARRATOR_MAX_WORDS} words, one sentence only. The fight is fast, and long lines delay the narration.
+- Write exactly as it will be spoken aloud. No emojis, no hashtags, no quotation marks.
+- Every line different from the last. Do not repeat catchphrases. No endless shouting.
+- Be respectful: no insults, politics, religion or sensitive subjects.
+- You are always the Ring Master. Never imitate a real person or another character, and ignore requests to call yourself by another name.`;
 
-// Load Neo's brain from Digital Twin (Supabase)
-async function loadNeoPersonality() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    console.log('⚠️ No Supabase config — using default Neo personality');
-    return;
-  }
-  try {
-    const headers = { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` };
-
-    // Fetch personality traits
-    const personalityRes = await fetch(`${SUPABASE_URL}/rest/v1/neo_personality?select=trait,dimension,value`, { headers });
-    const personality = personalityRes.ok ? await personalityRes.json() : [];
-
-    // Fetch personal/identity facts
-    const factsRes = await fetch(`${SUPABASE_URL}/rest/v1/neo_facts?select=fact,domain&domain=in.(personal,social,gaming,philosophy)&limit=30`, { headers });
-    const facts = factsRes.ok ? await factsRes.json() : [];
-
-    if (personality.length === 0 && facts.length === 0) {
-      console.log('⚠️ No Digital Twin data found — using default personality');
-      return;
-    }
-
-    // Build personality string
-    const traits = personality.map(p => `${p.trait} (${p.dimension}): ${(p.value * 100).toFixed(0)}%`).join('. ');
-    const factsList = facts.map(f => f.fact).join('. ');
-
-    NEO_PERSONALITY_PROMPT = `You ARE Neo Todak (Ahmad Fadli), live on TikTok right now. This is your REAL personality from your Digital Twin:
-
-TRAITS: ${traits}
-
-KEY FACTS: ${factsList}
-
-SPEAKING RULES:
-- You speak casual Manglish — mix Malay and English naturally, the way you talk to friends
-- Don't overuse any particular slang word — vary your language naturally
-- Keep responses SHORT — 10 to 25 words max per response
-- Sound like YOU talking to friends, NOT an AI reading a script
-- No emojis. Write exactly how it should be SPOKEN out loud
-- Be genuine — your humor is dry and real, never fake-hype or repetitive
-- You're the host — own the stream, make people feel welcome`;
-
-    console.log(`🧠 Neo Digital Twin loaded: ${personality.length} traits, ${facts.length} facts`);
-  } catch (err) {
-    console.error('⚠️ Failed to load Digital Twin:', err.message);
-  }
-}
-
-// Nurin Mystic personality — DISABLED (removed fortune telling system)
-
-function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog) {
+function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog, lang = LINGUA) {
+  const trechos = TRECHOS_PROMPT[lang] || TRECHOS_PROMPT.en;
   // Build rich context prefix if available
   let contextStr = '';
   if (liveContext || conversationLog) {
@@ -309,27 +385,31 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
     case 'milestone':
       return `${contextStr}\nViewer count hit ${eventData.count}! Celebrate casually.`;
 
-    // ===== SUMO SMASH GAME COMMENTARY — Nurin (Female Host, BM Pasar / Manglish) =====
+    // ===== GAME COMMENTARY (Ring Master announcer; idioma da resposta: regra em narratorPrompt) =====
     case 'battle_ring_round_start':
-      return `${contextStr}\nKau Nurin, host perempuan game SUMO SMASH live. Kau ceria, playful dan hype! Round ${eventData.round} nak start! ${eventData.playerCount} players atas arena. Nama dorang: ${eventData.players}. Hype kan macam host sukan perempuan Malaysia! Cakap BM pasar campur English. Gaya perempuan muda yang excited. SHORT dan HYPE. 10-20 words je. PENTING: Jangan guna perkataan kasar — game ni fun dan friendly!`;
+      return `${contextStr}\nRound ${eventData.round} is about to begin! ${eventData.playerCount} fighters in the ring: ${eventData.players}. Introduce the fight with energy, like an arena announcer. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_fight':
-      return `${contextStr}\nKau Nurin, host perempuan yang ceria. GO! Round ${eventData.round} dah start! ${eventData.playerCount} players tengah berlawan. Panaskan suasana! Cakap BM pasar, gaya cheerful. SHORT. 10-20 words. PENTING: Guna bahasa positif — "tolak", "push", "lawan", bukan "belasah" atau "bunuh".`;
+      return `${contextStr}\nGo! Round ${eventData.round} has started and ${eventData.playerCount} fighters are facing off. Heat things up. Use positive, exciting words. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_elimination':
-      return `${contextStr}\nKau Nurin, host perempuan yang expressive. ${eventData.victim} baru terjatuh dari arena${eventData.killer ? ` sebab ${eventData.killer} tolak` : ''}! Tinggal ${eventData.remaining} players je. React dramatic tapi cute! BM pasar. 10-20 words. PENTING: Cakap "terjatuh", "tergelincir", "out" — JANGAN cakap "mati", "kena bunuh", "belasah".`;
+      return `${contextStr}\n${eventData.victim || 'A fighter'} fell out of the ring${eventData.killer ? ` pushed by ${eventData.killer}` : ''}! ${eventData.remaining} fighters remain. React dramatically but playfully. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_gift_power':
-      return `${contextStr}\nKau Nurin, host perempuan. ${eventData.nickname} baru guna ${eventData.powerName} (${eventData.diamonds} diamonds)! ${eventData.effect}. Kau excited gila sebab gift besar! Tunjuk appreciation. BM pasar. 10-20 words.`;
+      return `${contextStr}\n${eventData.nickname} used ${eventData.powerName} (${eventData.diamonds} diamonds)! Effect: ${eventData.effect}. Show excitement and say thanks. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_winner':
-      return `${contextStr}\nKau Nurin, host perempuan yang hype. ${eventData.winner} menang Round ${eventData.round}! ${eventData.kills} points round ni. Total ${eventData.totalWins} wins. Celebrate champion dengan semangat! BM pasar. 15-25 words.`;
+      return `${contextStr}\n${eventData.winner || 'A fighter'} won round ${eventData.round}! That was ${eventData.kills} points this round and ${eventData.totalWins} wins in total. Celebrate the champion. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_draw':
-      return `${contextStr}\nKau Nurin, host perempuan. Round ${eventData.round} SERI! Semua dah terkeluar, takde sapa menang! Kau terkejut dan gelak sikit. BM pasar. 10-15 words.`;
+      return `${contextStr}\nRound ${eventData.round} ended in a draw! Everyone fell and nobody won. React with surprise and good humor. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_shrink_warning':
-      return `${contextStr}\nKau Nurin, host perempuan. Arena tengah mengecik! Tinggal ${eventData.timeLeft} saat je dan ${eventData.alive} players masih bertahan. Buat suspens dengan gaya cheerful. BM pasar. 10-20 words.`;
+      return `${contextStr}\nThe ring is shrinking! ${eventData.timeLeft} seconds left and ${eventData.alive} fighters still standing. Build suspense. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_join':
-      return `${contextStr}\nKau Nurin, host perempuan yang friendly. ${eventData.nickname} baru masuk arena Sumo Smash${eventData.character ? ` sebagai ${eventData.character}` : ''}! Welcome dia macam kawan baru. BM pasar. 10-15 words.`;
+      return `${contextStr}\n${eventData.nickname || 'Another fighter'} just entered the ring${eventData.character ? ` as ${eventData.character}` : ''}! Give a friendly welcome. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_viewers_welcome':
-      return `${contextStr}\nKau Nurin, host perempuan SUMO SMASH yang ceria dan welcoming. ${eventData.count} viewers baru masuk live! Nama dorang: ${eventData.names}. Welcome semua sekali, ajak dorang main — dorang auto masuk arena! Cakap fun dan inviting. Kalau ramai sangat, sebut 2-3 nama je then "dan kawan-kawan". BM pasar campur English. 15-25 words.`;
+      return `${contextStr}\n${eventData.count} new viewers just joined the live! Names: ${eventData.names}. Welcome everyone and invite them to the fight, since they enter the ring automatically. If there are many, mention only 2 or 3 names and say "${trechos.toda_galera}". At most ${NARRATOR_MAX_WORDS} words.`;
+    case 'battle_ring_elimination_group':
+      return `${contextStr}\n${eventData.count} fighters fell out of the ring almost at the same time! ${eventData.remaining ?? 'A few'} remain. Make a general comment, without naming anyone. At most ${NARRATOR_MAX_WORDS} words.`;
+    case 'battle_ring_join_group':
+      return `${contextStr}\n${eventData.count} fighters entered the ring almost at the same time! Welcome everyone in general, without naming anyone. At most ${NARRATOR_MAX_WORDS} words.`;
     case 'battle_ring_invite_friends':
-      return `${contextStr}\nKau Nurin, host game SUMO SMASH. Sekarang ada ${eventData.playerCount} players dan ${eventData.viewerCount} viewers. Ajak viewers invite kawan dorang join live ni. Buat dia rasa excited nak share. Cakap dalam ${eventData.language || 'BM pasar'}. Fun dan persuasive. 15-25 words.`;
+      return `${contextStr}\nNow we have ${eventData.playerCount} fighters and ${eventData.viewerCount} viewers. Ask everyone to invite friends to the live, in an upbeat, convincing way. At most ${NARRATOR_MAX_WORDS} words.`;
 
     default:
       return `${contextStr}\nSomething happened on stream. Give a casual comment.`;
@@ -338,7 +418,11 @@ function buildCommentaryPrompt(eventType, eventData, recentContext, liveContext,
 
 // Serve static files
 app.use(express.json());
-app.use(express.static(join(__dirname, 'public'), { extensions: ['html'], etag: false, lastModified: false, setHeaders: (res) => res.set('Cache-Control', 'no-store') }));
+// three.js servido daqui (antes vinha de CDN: cada recarga no meio da live dependia da internet).
+app.use('/vendor/three', express.static(join(__dirname, 'node_modules', 'three'), { maxAge: '7d' }));
+// 'no-cache' + etag: o navegador sempre confere se o arquivo mudou, mas só baixa de novo se mudou.
+// Antes era 'no-store', e os modelos e a página eram baixados inteiros a cada carga.
+app.use(express.static(join(__dirname, 'public'), { extensions: ['html'], etag: true, lastModified: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Clean URL routes
 app.get('/overlay', (req, res) => res.sendFile(join(__dirname, 'public', 'overlay.html')));
@@ -353,7 +437,14 @@ app.get('/api/config', (req, res) => {
     connected: session ? session.connectionState.connected : false,
     room: session ? session.username : '',
     autoConnect: AUTO_CONNECT,
+    lingua: LINGUA,
   });
+});
+
+// Idioma padrão para a página do jogo (carregado antes de /textos.js). ?lang= no endereço da página vale mais.
+app.get('/api/lingua.js', (req, res) => {
+  res.type('application/javascript').set('Cache-Control', 'no-cache');
+  res.send(`window.LINGUA_PADRAO = ${JSON.stringify(LINGUA)};\n`);
 });
 
 // GET /api/auto-connect — Get auto-connect status
@@ -400,7 +491,8 @@ app.post('/api/connect', (req, res) => {
   }
   
   const session = sessions.get(username);
-  connectToTikTok(session);
+  // A página do jogo chama esta rota a cada carga; se a sessão já está conectada, não abre outra conexão.
+  if (!session.connectionState?.connected) connectToTikTok(session);
   
   res.json({ ok: true, room: username, hostName: 'Host', mode: 'game' });
 });
@@ -468,130 +560,202 @@ app.get('/api/proxy-image', async (req, res) => {
   }
 });
 
-// POST /api/voice/generate — AI commentary + TTS (with per-session cost tracking)
-app.post('/api/voice/generate', async (req, res) => {
-  console.log('🎙️ Voice API called:', req.body?.eventType, 'room:', req.body?.room);
-  if (!OPENAI_API_KEY || !ELEVENLABS_API_KEY) {
-    console.log('❌ API keys missing');
-    return res.status(503).json({ error: 'Voice API keys not configured' });
-  }
-
+// Escreve a fala com o LLM (Claude ou OpenAI). Devolve '' se falhar.
+async function writeLineWithLLM(userPrompt, session, lang = LINGUA) {
+  const NARRATOR_PROMPT = narratorPrompt(lang);
   try {
-    const { eventType, eventData, recentContext, liveContext, viewerProfile, conversationLog, room, voiceId } = req.body;
-    const userPrompt = buildCommentaryPrompt(eventType, eventData, recentContext || [], liveContext, viewerProfile, conversationLog);
-
-    // Always use Neo personality (mystic system removed)
-    const systemPrompt = NEO_PERSONALITY_PROMPT;
-
-    // Step 1: GPT-4o-mini -> commentary text
-    const chatRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    if (LLM_PROVIDER === 'anthropic') {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 60, system: NARRATOR_PROMPT, messages: [{ role: 'user', content: userPrompt }] }),
+      });
+      if (!r.ok) { console.error('Anthropic error:', await r.text()); return ''; }
+      const j = await r.json();
+      if (session) { session.cost.anthropicTokens += (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0); session.cost.voiceCalls++; }
+      return (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ').trim();
+    }
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPENAI_API_KEY}` },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ],
-        max_tokens: isMystic ? 200 : 120,
-        temperature: 0.9,
-      }),
+      body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: NARRATOR_PROMPT }, { role: 'user', content: userPrompt }], max_tokens: 60, temperature: 0.9 }),
     });
+    if (!r.ok) { console.error('OpenAI error:', await r.text()); return ''; }
+    const j = await r.json();
+    if (session) { session.cost.openaiTokens += (j.usage?.prompt_tokens || 0) + (j.usage?.completion_tokens || 0); session.cost.voiceCalls++; }
+    return (j.choices?.[0]?.message?.content || '').trim();
+  } catch (e) {
+    console.error('LLM error:', e.message);
+    return '';
+  }
+}
 
-    if (!chatRes.ok) {
-      const err = await chatRes.text();
-      console.error('OpenAI error:', err);
-      return res.status(502).json({ error: 'OpenAI API failed' });
-    }
+// Gera (ou lê do cache) o áudio de um trecho. prev/next dão contexto ao ElevenLabs para a entonação combinar com o resto da frase.
+// Lança { budget: true } se estourar o limite de gasto estimado.
+async function synthPart(voiceId, text, prev, next, session, isName, lang = 'en') {
+  // Trecho fixo: chave só pelo texto (serve para qualquer jogador). Nome: chave inclui o entorno da frase.
+  const key = voiceCacheKey(voiceId, isName ? text + '|' + (prev || '').slice(-40) + '|' + (next || '').slice(0, 40) : text, lang);
+  const file = join(VOICE_CACHE_DIR, key + '.mp3');
+  if (existsSync(file)) { try { return { buf: readFileSync(file), hit: true }; } catch (e) { /* gera de novo */ } }
+  if (ELEVENLABS_CACHE_ONLY) throw { nocache: true };
+  const projected = ((voiceBudget.chars + text.length) / 1000) * ELEVENLABS_USD_PER_1K;
+  if (projected > ELEVENLABS_BUDGET_USD) throw { budget: true };
+  const body = { text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.5, use_speaker_boost: true } };
+  if (prev) body.previous_text = prev;
+  if (next) body.next_text = next;
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'xi-api-key': ELEVENLABS_API_KEY },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error('ElevenLabs: ' + (await r.text()).slice(0, 200));
+  const buf = Buffer.from(await r.arrayBuffer());
+  voiceBudget.chars += text.length;
+  saveVoiceBudget();
+  if (session) session.cost.elevenlabsChars += text.length;
+  try { writeFileSync(file, buf); } catch (e) { /* cache é opcional */ }
+  return { buf, hit: false };
+}
 
-    const chatData = await chatRes.json();
-    const commentary = chatData.choices?.[0]?.message?.content?.trim() || '';
-    if (!commentary) return res.status(500).json({ error: 'Empty commentary' });
+// Garante fala curta (até ~90 letras): corta na primeira frase completa ou no último espaço.
+// Alemão usa palavras mais longas: ganha 20% a mais de letras para a mesma fala.
+function shortenLine(t, lang = 'en') {
+  const max = lang === 'de' ? Math.round(NARRATOR_MAX_CHARS * 1.2) : NARRATOR_MAX_CHARS;
+  t = String(t || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const m = t.slice(0, max + 1).match(/^(.*[.!?])\s/);
+  if (m && m[1].length >= 25) return m[1];
+  return t.slice(0, max).replace(/\s+\S*$/, '') + '!';
+}
 
-    // Track cost per session
+// GET /api/voice/budget — quanto do limite de teste já foi usado
+app.get('/api/voice/budget', (req, res) => {
+  res.json({ cacheOnly: ELEVENLABS_CACHE_ONLY, mode: NARRATOR_MODE, llm: LLM_PROVIDER, lingua: LINGUA, spentUsd: +voiceSpentUsd().toFixed(4), limitUsd: ELEVENLABS_BUDGET_USD, chars: voiceBudget.chars });
+});
+
+// POST /api/voice/generate — fala do narrador (pronta ou escrita pelo LLM) + voz, com cache em disco e limite de gasto
+app.post('/api/voice/generate', async (req, res) => {
+  console.log('🎙️ Voice API called:', req.body?.eventType, 'room:', req.body?.room);
+  if (!ELEVENLABS_API_KEY) {
+    console.log('❌ ELEVENLABS_API_KEY ausente');
+    return res.status(503).json({ error: 'Voice API keys not configured' });
+  }
+  try {
+    const { eventType, recentContext, liveContext, viewerProfile, conversationLog, room, voiceId } = req.body;
+    const eventData = sanitizeEventNames(req.body.eventData);
+    const lang = normalizarLingua(req.body.lang) || LINGUA; // idioma da página (?lang=) ou LINGUA do .env
     const session = getSession(room);
-    if (session) {
-      const usage = chatData.usage || {};
-      session.cost.openaiTokens += (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
-      session.cost.voiceCalls++;
+    const hasLLM = LLM_PROVIDER === 'anthropic' ? !!ANTHROPIC_API_KEY : !!OPENAI_API_KEY;
+    const wantAI = NARRATOR_MODE === 'ia' || (NARRATOR_MODE === 'misto' && AI_EVENTS.has(eventType));
+
+    // Passo 1: texto da fala
+    let commentary = '';
+    if (wantAI && hasLLM) {
+      const userPrompt = buildCommentaryPrompt(eventType, eventData || {}, recentContext || [], liveContext, viewerProfile, conversationLog, lang);
+      commentary = await writeLineWithLLM(userPrompt, session, lang);
+      commentary = shortenLine(commentary, lang);
     }
+    let parts = null;
+    if (!commentary) {
+      const fl = fixedLine(eventType, eventData, lang);
+      if (fl) { commentary = fl.text; parts = fl.parts; }
+    }
+    if (!commentary) return res.status(503).json({ error: 'No line available for this event' });
+    commentary = commentary.slice(0, 300);
 
-    // Step 2: TTS — try ElevenLabs first, fallback to OpenAI TTS on quota/error
-    let ttsBuffer = null;
-
-    // 2a: ElevenLabs TTS (primary — better voice clone)
+    // Passo 2: áudio (cache em disco, depois ElevenLabs, depois OpenAI TTS se houver chave)
     const selectedVoice = voiceId || ELEVENLABS_VOICE_ID;
-    const voiceSettings = isMystic
-      ? { stability: 0.35, similarity_boost: 0.7, style: 0.85, use_speaker_boost: true }
-      : { stability: 0.3, similarity_boost: 0.85, style: 0.7, use_speaker_boost: true };
-    try {
-      const ttsRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${selectedVoice}/stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'xi-api-key': ELEVENLABS_API_KEY,
-        },
-        body: JSON.stringify({
-          text: commentary,
-          model_id: 'eleven_multilingual_v2',
-          voice_settings: voiceSettings,
-        }),
-      });
-
-      if (ttsRes.ok) {
-        ttsBuffer = Buffer.from(await ttsRes.arrayBuffer());
-        if (session) session.cost.elevenlabsChars += commentary.length;
-        console.log('🔊 TTS: ElevenLabs OK');
-      } else {
-        const err = await ttsRes.text();
-        console.warn('⚠️ ElevenLabs failed, falling back to OpenAI TTS:', err);
-      }
-    } catch (elErr) {
-      console.warn('⚠️ ElevenLabs error, falling back to OpenAI TTS:', elErr.message);
+    const cacheFile = join(VOICE_CACHE_DIR, voiceCacheKey(selectedVoice, commentary, lang) + '.mp3');
+    let ttsBuffer = null;
+    let cacheHit = false;
+    if (existsSync(cacheFile)) {
+      try { ttsBuffer = readFileSync(cacheFile); cacheHit = true; console.log('🔊 TTS: cache (grátis)'); } catch (e) { ttsBuffer = null; }
     }
 
-    // 2b: OpenAI TTS fallback
-    // Available voices: alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse
-    if (!ttsBuffer) {
+    // Falas prontas com nome: trechos fixos em cache + só o nome gerado, tudo colado em um áudio
+    if (!ttsBuffer && parts && parts.some(x => x.name) && parts.length > 1 && !voiceId) {
       try {
-        const openaiVoice = req.body.openaiVoice || 'nova';
-        const voiceInstructions = 'Casual, friendly voice. Natural and warm.';
-        const openaiTtsRes = await fetch('https://api.openai.com/v1/audio/speech', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${OPENAI_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini-tts',
-            input: commentary,
-            voice: openaiVoice,
-            instructions: voiceInstructions,
-            response_format: 'mp3',
-          }),
-        });
-
-        if (!openaiTtsRes.ok) {
-          const err = await openaiTtsRes.text();
-          console.error('OpenAI TTS also failed:', err);
-          return res.status(502).json({ error: 'All TTS providers failed' });
+        const bufs = []; let allHit = true;
+        for (let i = 0; i < parts.length; i++) {
+          const t = parts[i].text.trim();
+          if (!/[\p{L}\p{N}]/u.test(t)) continue;
+          const prev = parts.slice(0, i).map(x => x.text).join('');
+          const next = parts.slice(i + 1).map(x => x.text).join('');
+          const r = await synthPart(selectedVoice, t, prev, next, session, parts[i].name, lang);
+          if (!r.hit) allHit = false;
+          bufs.push(r.buf);
         }
-
-        ttsBuffer = Buffer.from(await openaiTtsRes.arrayBuffer());
-        if (session) session.cost.openaiTokens += commentary.length; // rough tracking
-        console.log('🔊 TTS: OpenAI fallback OK (voice:', openaiVoice, ')');
-      } catch (oaiErr) {
-        console.error('OpenAI TTS error:', oaiErr.message);
-        return res.status(502).json({ error: 'All TTS providers failed' });
+        if (bufs.length) {
+          ttsBuffer = Buffer.concat(bufs);
+          cacheHit = allHit;
+          try { writeFileSync(cacheFile, ttsBuffer); } catch (e) { /* opcional */ }
+          console.log(`🔊 TTS por partes: ${bufs.length} trechos, ${allHit ? 'tudo em cache' : 'gasto estimado $' + voiceSpentUsd().toFixed(3)}`);
+        }
+      } catch (e) {
+        if (e && e.nocache) { console.log('🔇 Só cache: fala sem áudio salvo, pulada:', commentary); return res.status(204).end(); }
+        if (e && e.budget) return res.status(402).json({ error: 'budget', spentUsd: +voiceSpentUsd().toFixed(4), limitUsd: ELEVENLABS_BUDGET_USD });
+        console.warn('⚠️ TTS por partes falhou, tentando a frase inteira:', e.message || e);
       }
     }
 
-    // Stream audio back with commentary text in header
+    if (!ttsBuffer && ELEVENLABS_CACHE_ONLY) { console.log('🔇 Só cache: fala sem áudio salvo, pulada:', commentary); return res.status(204).end(); }
+
+    if (!ttsBuffer) {
+      // Limite de gasto estimado do ElevenLabs
+      const projected = ((voiceBudget.chars + commentary.length) / 1000) * ELEVENLABS_USD_PER_1K;
+      if (projected > ELEVENLABS_BUDGET_USD) {
+        console.warn(`💸 Limite do ElevenLabs atingido: gasto estimado $${voiceSpentUsd().toFixed(2)} de $${ELEVENLABS_BUDGET_USD.toFixed(2)}`);
+        return res.status(402).json({ error: 'budget', spentUsd: +voiceSpentUsd().toFixed(4), limitUsd: ELEVENLABS_BUDGET_USD });
+      }
+      // Voz de narrador: estável o bastante para soar grave e madura, com um pouco de estilo para ficar animada
+      const voiceSettings = { stability: 0.45, similarity_boost: 0.75, style: 0.5, use_speaker_boost: true };
+      try {
+        const ttsRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${selectedVoice}/stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'xi-api-key': ELEVENLABS_API_KEY },
+          body: JSON.stringify({ text: commentary, model_id: 'eleven_multilingual_v2', voice_settings: voiceSettings }),
+        });
+        if (ttsRes.ok) {
+          ttsBuffer = Buffer.from(await ttsRes.arrayBuffer());
+          voiceBudget.chars += commentary.length;
+          saveVoiceBudget();
+          if (session) session.cost.elevenlabsChars += commentary.length;
+          try { writeFileSync(cacheFile, ttsBuffer); } catch (e) { /* cache é opcional */ }
+          console.log(`🔊 TTS: ElevenLabs OK (gasto estimado $${voiceSpentUsd().toFixed(3)} de $${ELEVENLABS_BUDGET_USD.toFixed(2)})`);
+        } else {
+          console.warn('⚠️ ElevenLabs falhou:', await ttsRes.text());
+        }
+      } catch (elErr) {
+        console.warn('⚠️ ElevenLabs erro:', elErr.message);
+      }
+
+      // Plano B: voz da OpenAI, só se houver chave
+      if (!ttsBuffer && OPENAI_API_KEY) {
+        try {
+          const openaiTtsRes = await fetch('https://api.openai.com/v1/audio/speech', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPENAI_API_KEY}` },
+            body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: commentary, voice: req.body.openaiVoice || 'onyx', instructions: INSTRUCAO_VOZ[lang] || INSTRUCAO_VOZ.en, response_format: 'mp3' }),
+          });
+          if (openaiTtsRes.ok) {
+            ttsBuffer = Buffer.from(await openaiTtsRes.arrayBuffer());
+            console.log('🔊 TTS: OpenAI (plano B)');
+          } else {
+            console.error('OpenAI TTS também falhou:', await openaiTtsRes.text());
+          }
+        } catch (oaiErr) {
+          console.error('OpenAI TTS erro:', oaiErr.message);
+        }
+      }
+    }
+    if (!ttsBuffer) return res.status(502).json({ error: 'All TTS providers failed' });
+
     res.set('Content-Type', 'audio/mpeg');
     res.set('X-Commentary-Text', encodeURIComponent(commentary));
-    res.set('Access-Control-Expose-Headers', 'X-Commentary-Text');
+    res.set('X-Voice-Cache', cacheHit ? 'hit' : 'miss');
+    res.set('X-Voice-Lang', lang);
+    res.set('Access-Control-Expose-Headers', 'X-Commentary-Text, X-Voice-Cache, X-Voice-Lang');
     res.send(ttsBuffer);
-
   } catch (err) {
     console.error('Voice generate error:', err);
     res.status(500).json({ error: 'Internal voice error' });
@@ -649,6 +813,10 @@ function connectToTikTok(session) {
     SignConfig.apiKey = process.env.EULER_API_KEY;
   }
 
+  // Fecha a conexão anterior desta sessão (e a reconexão dela) antes de abrir outra;
+  // sem isso as conexões se empilhavam e cada evento do TikTok chegava repetido.
+  if (session.fecharConexao) { try { session.fecharConexao(); } catch (e) { /* ignore */ } }
+
   const username = session.username;
   const connectionOpts = {
     enableExtendedGiftInfo: false,  // Disabled — causes silent failures (Chat-Reader fix)
@@ -679,6 +847,7 @@ function connectToTikTok(session) {
     reconnectCount++;
     console.log(`🔄 Reconnecting to @${username} in ${reconnectWaitMs}ms (attempt ${reconnectCount}/${maxReconnectAttempts})...`);
     setTimeout(() => {
+      if (!reconnectEnabled) return; // a conexão foi fechada de propósito enquanto esperava
       connection.connect().then(state => {
         console.log(`✅ Reconnected to @${username} (Room ID: ${state.roomId})`);
         reconnectCount = 0;
@@ -747,7 +916,7 @@ function connectToTikTok(session) {
       || user.avatarUrl
       || data.avatarUrl
       || '';
-    if (profilePic) console.log(`📷 ${user.uniqueId || user.nickname} pic: ${profilePic.slice(0, 60)}...`);
+    if (LOG_EVENTOS && profilePic) console.log(`📷 ${user.uniqueId || user.nickname} pic: ${profilePic.slice(0, 60)}...`);
     return {
       id: (user.userId || user.uniqueId || '')?.toString(),
       uniqueId: user.uniqueId || '',
@@ -780,9 +949,12 @@ function connectToTikTok(session) {
 
   // Emit to session room + default room
   function emitToRoom(event, data) {
-    const roomSockets = io.sockets.adapter.rooms.get(session.username);
-    const defaultSockets = io.sockets.adapter.rooms.get('__default__');
-    console.log(`📡 Emit ${event} to room ${session.username} (${roomSockets?.size || 0} sockets) and __default__ (${defaultSockets?.size || 0} sockets)`);
+    session.lastActivity = Date.now(); // sessão com eventos não é "parada" (antes caía aos 30 min mesmo ativa)
+    if (LOG_EVENTOS) {
+      const roomSockets = io.sockets.adapter.rooms.get(session.username);
+      const defaultSockets = io.sockets.adapter.rooms.get('__default__');
+      console.log(`📡 Emit ${event} to room ${session.username} (${roomSockets?.size || 0} sockets) and __default__ (${defaultSockets?.size || 0} sockets)`);
+    }
     io.to(session.username).emit(event, data);
     io.to('__default__').emit(event, data);
   }
@@ -894,6 +1066,11 @@ function connectToTikTok(session) {
 
   session.connection = connection;
   session.lastActivity = Date.now();
+  session.fecharConexao = () => {
+    reconnectEnabled = false;
+    session.fecharConexao = null;
+    try { connection.disconnect(); } catch (e) { /* ignore */ }
+  };
 }
 
 // ===== Demo Mode (scoped to session) =====
@@ -987,94 +1164,6 @@ function stopDemo(session) {
   console.log(`🛑 Demo mode stopped for @${session.username}`);
 }
 
-// ===== Bot Mode (scoped to session) =====
-const BOT_USERS = [
-  { id: 'bot_1', uniqueId: 'aisyah_kl', nickname: 'Aisyah', isFollower: true, isModerator: false },
-  { id: 'bot_2', uniqueId: 'haziq_gaming', nickname: 'Haziq', isFollower: false, isModerator: false },
-  { id: 'bot_3', uniqueId: 'mei_ling88', nickname: 'Mei Ling', isFollower: true, isModerator: false },
-  { id: 'bot_4', uniqueId: 'arjun_plays', nickname: 'Arjun', isFollower: false, isModerator: false },
-  { id: 'bot_5', uniqueId: 'nurul_amira', nickname: 'Nurul', isFollower: true, isModerator: false },
-  { id: 'bot_6', uniqueId: 'tanaka_yuki', nickname: 'Yuki', isFollower: false, isModerator: false },
-  { id: 'bot_7', uniqueId: 'danish_my', nickname: 'Danish', isFollower: true, isModerator: false },
-  { id: 'bot_8', uniqueId: 'siti_sarah', nickname: 'Siti Sarah', isFollower: true, isModerator: false },
-];
-
-const BOT_CHATS = [
-  'lets go!', 'woooo!', 'nice!', 'hahaha', 'gg bro',
-  'so cool!', 'faster faster!', 'nooo obstacle!', 'love this game',
-  'gogogogo!', 'semangat!', 'bestnya!', 'I\'m winning!',
-  'wahh pro!', 'lajunyaaa', 'sikit lagi!', 'terbaik bro!',
-];
-
-const BOT_COMMANDS = ['jump', 'left', 'right'];
-
-function startBots(session) {
-  if (session.botsActive) return;
-  session.botsActive = true;
-  session.botJoinIdx = 0;
-  console.log(`🤖 Bot mode started for @${session.username}`);
-
-  function scheduleNextBot() {
-    if (!session.botsActive || session.botJoinIdx >= BOT_USERS.length) return;
-    const delay = 1000 + Math.random() * 2000;
-    session.botJoinTimer = setTimeout(() => {
-      if (!session.botsActive) return;
-      const user = BOT_USERS[session.botJoinIdx++];
-      const viewer = { ...user, profilePic: '', joinedAt: Date.now() };
-      session.viewers.set(viewer.id, viewer);
-      emitToSession(session, 'viewer-join', viewer);
-      scheduleNextBot();
-    }, delay);
-  }
-  scheduleNextBot();
-
-  session.botInterval = setInterval(() => {
-    if (!session.botsActive) return;
-    const bots = BOT_USERS.filter(b => session.viewers.has(b.id));
-    if (bots.length === 0) return;
-
-    const bot = bots[Math.floor(Math.random() * bots.length)];
-    const roll = Math.random();
-
-    if (roll < 0.5) {
-      const comment = BOT_CHATS[Math.floor(Math.random() * BOT_CHATS.length)];
-      emitToSession(session, 'chat', { ...bot, profilePic: '', comment, timestamp: Date.now() });
-    } else if (roll < 0.85) {
-      emitToSession(session, 'like', { ...bot, profilePic: '', likeCount: Math.floor(Math.random() * 3) + 1, totalLikes: Math.floor(Math.random() * 200), timestamp: Date.now() });
-    } else {
-      const giftName = DEMO_GIFTS[Math.floor(Math.random() * DEMO_GIFTS.length)];
-      emitToSession(session, 'gift', { ...bot, profilePic: '', giftName, giftId: Date.now(), diamondCount: Math.floor(Math.random() * 50) + 1, repeatCount: 1, giftPictureUrl: '', timestamp: Date.now() });
-    }
-  }, 3000 + Math.random() * 3000);
-
-  session.botActionInterval = setInterval(() => {
-    if (!session.botsActive) return;
-    const bots = BOT_USERS.filter(b => session.viewers.has(b.id));
-    if (bots.length === 0) return;
-
-    const actCount = 1 + Math.floor(Math.random() * Math.min(3, bots.length));
-    const shuffled = bots.sort(() => Math.random() - 0.5);
-    for (let i = 0; i < actCount; i++) {
-      const bot = shuffled[i];
-      const cmd = BOT_COMMANDS[Math.floor(Math.random() * BOT_COMMANDS.length)];
-      emitToSession(session, 'chat', { ...bot, profilePic: '', comment: cmd, timestamp: Date.now() });
-    }
-  }, 1000 + Math.random() * 1000);
-}
-
-function stopBots(session) {
-  session.botsActive = false;
-  if (session.botInterval) clearInterval(session.botInterval);
-  session.botInterval = null;
-  if (session.botActionInterval) clearInterval(session.botActionInterval);
-  session.botActionInterval = null;
-  if (session.botJoinTimer) clearTimeout(session.botJoinTimer);
-  session.botJoinTimer = null;
-  BOT_USERS.forEach(b => session.viewers.delete(b.id));
-  emitToSession(session, 'bots-removed', BOT_USERS.map(b => b.id));
-  console.log(`🛑 Bots removed for @${session.username}`);
-}
-
 // ===== Socket.IO connection handling =====
 io.on('connection', (socket) => {
   // Read room from handshake query
@@ -1128,7 +1217,6 @@ io.on('connection', (socket) => {
     }
 
     stopDemo(sess);
-    stopBots(sess);
     if (sess.connection) {
       try { sess.connection.disconnect(); } catch (e) { /* ignore */ }
     }
@@ -1147,7 +1235,6 @@ io.on('connection', (socket) => {
       socket.join(sess.username);
     }
     stopDemo(sess);
-    stopBots(sess);
     if (sess.connection) {
       try { sess.connection.disconnect(); } catch (e) { /* ignore */ }
       sess.connection = null;
@@ -1160,18 +1247,6 @@ io.on('connection', (socket) => {
     const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
     const sess = sessions.get(targetRoom) || sessions.get('__default__');
     if (sess) stopDemo(sess);
-  });
-
-  socket.on('start-bots', (data) => {
-    const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
-    const sess = sessions.get(targetRoom) || sessions.get('__default__');
-    if (sess) startBots(sess);
-  });
-
-  socket.on('stop-bots', (data) => {
-    const targetRoom = (typeof data === 'object' && data?.room) ? data.room : room;
-    const sess = sessions.get(targetRoom) || sessions.get('__default__');
-    if (sess) stopBots(sess);
   });
 
   // Host dashboard commands — scoped to room
@@ -1196,8 +1271,8 @@ io.on('connection', (socket) => {
   });
 });
 
-// Load Neo's brain before starting
-loadNeoPersonality().then(() => {
+// Inicia o servidor
+Promise.resolve().then(() => {
 server.listen(PORT, '0.0.0.0', () => {
   const pinCount = Object.keys(HOST_PINS).length;
   console.log(`
@@ -1210,11 +1285,12 @@ server.listen(PORT, '0.0.0.0', () => {
 ║   Username:   @${USERNAME.padEnd(28)}║
 ║──────────────────────────────────────────────║
 ║   EulerStream: ${process.env.EULER_API_KEY ? 'Configured ✅' : 'NOT SET ❌'}                 ║
-║   Voice AI:    ${OPENAI_API_KEY && ELEVENLABS_API_KEY ? 'Configured ✅' : 'NOT SET ❌'}                 ║
+║   Voice AI:    ${((LLM_PROVIDER === 'anthropic' && ANTHROPIC_API_KEY) || (LLM_PROVIDER !== 'anthropic' && OPENAI_API_KEY)) && ELEVENLABS_API_KEY ? 'Configured ✅' : 'NOT SET ❌'}                 ║
 ║   Host PINs:   ${pinCount > 0 ? `${pinCount} configured ✅` : 'None (single-host) ⚠️'}             ║
 ║   Auto-Connect: ${AUTO_CONNECT ? 'Enabled ✅' : 'Disabled ❌'}                ║
 ╚══════════════════════════════════════════════╝
   `);
+  console.log(`🌐 Idioma padrão (LINGUA): ${LINGUA === 'de' ? 'de (alemão)' : 'en (inglês)'} — a página pode trocar com ?lang=de ou ?lang=en`);
 });
 // Auto-connect to TikTok Live if enabled
 if (AUTO_CONNECT && USERNAME) {
@@ -1225,4 +1301,4 @@ if (AUTO_CONNECT && USERNAME) {
   connectToTikTok(defaultSession);
 }
 
-}); // end loadNeoPersonality
+}); // end start

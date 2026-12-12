@@ -5,6 +5,9 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥊</text></svg>">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Idioma: ?lang=de ou ?lang=en (vale mais), senão LINGUA do servidor, senão inglês. Textos em /textos.js -->
+  <script src="/api/lingua.js"></script>
+  <script src="/textos.js"></script>
   <title>Battle Ring - TikTok Live Arena Battle</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -19,6 +22,10 @@
       background: #000;
     }
     #gameCanvas { display: block; width: 100%; height: 100%; }
+    /* HUD proporcional: os tamanhos em px foram pensados para um quadro de ~440 px de largura.
+       --hud (definido em resize()) amplia tudo junto quando o quadro é maior, como em 1080x1920. */
+    #topBar, #leaderboard, #notifications, #guidePanel, #voiceIndicator, #voiceSubtitle, #avisoIA { zoom: var(--hud, 1); }
+    #avisoIA { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,0.55); color: #fff; font: 600 11px/1.2 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; white-space: nowrap; }
 
     /* Loading screen */
     #loadingScreen {
@@ -82,7 +89,7 @@
     .round-pill {
       background: rgba(255,68,68,0.2); border: 1px solid rgba(255,68,68,0.4);
       border-radius: 16px; padding: 5px 14px;
-      font-size: 13px; color: #ff8800; font-weight: 700;
+      font-size: 13px; color: #ff8800; font-weight: 700; white-space: nowrap;
     }
     .timer-pill {
       background: rgba(0,0,0,0.7); border: 1px solid rgba(255,136,0,0.4);
@@ -95,10 +102,10 @@
 
     /* Leaderboard - top right under topBar */
     #leaderboard {
-      position: absolute; top: 44px; right: 8px; z-index: 100;
+      position: absolute; top: 60px; right: 8px; z-index: 100;
       background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
       border-radius: 12px; padding: 6px 8px; border: 1px solid rgba(255,68,68,0.2);
-      width: 140px; max-height: 35%; overflow-y: auto; pointer-events: none;
+      width: 150px; overflow: hidden; pointer-events: none;
     }
     #leaderboard::-webkit-scrollbar { width: 0; }
     .lb-title {
@@ -134,9 +141,10 @@
 
     /* Notifications — left side */
     #notifications {
-      position: absolute; bottom: 200px; left: 8px; z-index: 100;
+      /* logo abaixo do painel de dicas, no canto: antes ficava no meio da tela, em cima dos lutadores */
+      position: absolute; top: 172px; left: 8px; z-index: 100;
       display: flex; flex-direction: column; gap: 3px;
-      pointer-events: none; max-width: 65%;
+      pointer-events: none; max-width: 50%;
     }
     .notif {
       padding: 5px 12px; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
@@ -154,7 +162,7 @@
 
     /* Guide panel — top left under fighter counter */
     #guidePanel {
-      position: absolute; left: 8px; top: 44px;
+      position: absolute; left: 8px; top: 60px;
       z-index: 100; pointer-events: none;
       display: flex; flex-direction: column; gap: 3px; width: 180px;
     }
@@ -183,7 +191,69 @@
       opacity: 0; transition: opacity 0.15s;
     }
     #powerFlash.show { opacity: 1; }
+
+    /* ===== ESTILO CARTUM (etapa 4): HUD e avisos. Só vale com body.cartum (some com ?estilo=classico) ===== */
+    body.cartum { --tinta:#140a26; --creme:#f4ead2; --amarelo:#ffd23f; --vermelho:#ff5d5d; --roxo:#3a2470;
+      --display: 'Anton', Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif; }
+    body.cartum .top-pill, body.cartum .round-pill, body.cartum .timer-pill,
+    body.cartum #leaderboard, body.cartum .notif, body.cartum .guide-item {
+      backdrop-filter: none; background: var(--tinta); border: 2px solid var(--tinta);
+      box-shadow: 3px 4px 0 rgba(20,10,38,.55);
+    }
+    body.cartum .top-pill { border-color: var(--roxo); border-radius: 10px; font-family: var(--display); font-weight: 400; letter-spacing: .5px; font-size: 15px; }
+    body.cartum .top-pill .label { color: #b9a9e8; font-family: 'Segoe UI', sans-serif; }
+    body.cartum .round-pill { background: var(--amarelo); color: var(--tinta); border-color: var(--tinta); border-radius: 8px;
+      font-family: var(--display); font-weight: 400; font-size: 16px; letter-spacing: 1px; transform: rotate(-2deg); }
+    body.cartum .timer-pill { border-color: var(--amarelo); border-radius: 10px; color: var(--creme);
+      font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1; padding: 5px 12px; }
+    body.cartum .timer-pill.urgent { color: var(--vermelho); border-color: var(--vermelho); }
+    body.cartum #leaderboard { border-color: var(--amarelo); border-radius: 10px; }
+    body.cartum .lb-title { font-family: var(--display); font-weight: 400; font-size: 13px; color: var(--amarelo); letter-spacing: 1.5px; }
+    body.cartum .lb-rank { font-family: var(--display); font-weight: 400; color: var(--amarelo); }
+    body.cartum .lb-score { color: var(--vermelho); }
+    body.cartum .guide-item { border-color: var(--roxo); }
+    body.cartum .guide-label { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: .5px; color: var(--amarelo); }
+    body.cartum .guide-desc { color: #b9a9e8; }
+    body.cartum .guide-gift .g-label { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .5px; color: var(--creme);
+      -webkit-text-stroke: 5px var(--tinta); paint-order: stroke fill; }
+
+    body.cartum .notif { border-color: var(--roxo); border-radius: 8px; font-size: 14px; transform-origin: left center;
+      animation: cartumEntra .28s cubic-bezier(.2,1.7,.4,1), fadeOut .5s ease-in 3.5s forwards; }
+    body.cartum .notif:nth-child(odd) { rotate: -1.2deg; }
+    body.cartum .notif:nth-child(even) { rotate: .8deg; }
+    body.cartum .notif strong { color: var(--amarelo); font-family: var(--display); font-weight: 400; letter-spacing: .5px; font-size: 1.08em; }
+    body.cartum .notif.out { background: var(--vermelho); border-color: var(--tinta); color: var(--tinta); }
+    body.cartum .notif.out strong { color: var(--tinta); }
+    body.cartum .notif.gift { background: var(--amarelo); border-color: var(--tinta); color: var(--tinta); }
+    body.cartum .notif.gift strong { color: var(--tinta); }
+    body.cartum .notif.power { background: var(--roxo); border-color: var(--amarelo); }
+    @keyframes cartumEntra { from { opacity: 0; transform: translateX(-30px) scale(.6); } to { opacity: 1; transform: none; } }
+
+    /* Faixa central: palavra grande com contorno e sombra deslocada, entra passando do ponto */
+    body.cartum #roundBanner { transition: opacity .12s; width: 96%; }
+    body.cartum #roundBanner h1 { font-family: var(--display); font-weight: 400; font-size: clamp(44px, 15vh, 120px); line-height: .95;
+      text-transform: uppercase; letter-spacing: 1px; color: var(--creme); text-shadow: 6px 8px 0 var(--tinta);
+      -webkit-text-stroke: 14px var(--tinta); paint-order: stroke fill; rotate: -4deg; animation: none; overflow-wrap: anywhere; }
+    body.cartum #roundBanner h2 { font-family: var(--display); font-weight: 400; font-size: clamp(20px, 4.5vh, 40px); margin-top: 10px;
+      display: inline-block; background: var(--vermelho); color: var(--tinta); padding: 2px 14px 4px; border: 3px solid var(--tinta);
+      text-shadow: none; rotate: 2deg; letter-spacing: 1px; text-transform: uppercase; }
+    body.cartum #roundBanner h2:empty { display: none; }
+    body.cartum #roundBanner.show h1 { animation: cartumPalavra .34s cubic-bezier(.2,1.8,.4,1) both; }
+    body.cartum #roundBanner.show h2 { animation: cartumPalavra .34s cubic-bezier(.2,1.8,.4,1) .12s both; }
+    @keyframes cartumPalavra { from { opacity: 0; transform: scale(.2) rotate(-14deg); } to { opacity: 1; transform: none; } }
+
+    /* Clarão de poder e aviso de presente (os estilos originais são inline, por isso o !important) */
+    body.cartum #powerFlash { background: var(--amarelo); mix-blend-mode: screen; transition: opacity .06s; }
+    body.cartum #powerFlash.show { opacity: .35; }
+    body.cartum #giftTier { font-family: var(--display); font-weight: 400 !important; font-size: clamp(15px, 2.2vh, 44px) !important; letter-spacing: 3px !important;
+      text-shadow: none !important; background: var(--tinta); display: inline-block; padding: 2px 14px 5px; border: 3px solid currentColor; rotate: -3deg; }
+    body.cartum #giftUser { font-family: var(--display); font-weight: 400 !important; font-size: clamp(24px, 4.2vh, 84px) !important; line-height: 1;
+      color: var(--creme) !important; text-shadow: 3px 4px 0 var(--tinta) !important; -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill;
+      rotate: 2deg; text-transform: uppercase; overflow-wrap: anywhere; }
+    body.cartum #giftOverlay { background: none !important; }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="game-frame">
@@ -192,9 +262,9 @@
     <!-- Loading Screen -->
     <div id="loadingScreen">
       <h1>BATTLE RING</h1>
-      <div class="subtitle">Dorong mereka keluar dari arena!</div>
+      <div class="subtitle" data-t="subtitulo">Push everyone out of the arena!</div>
       <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-      <div id="loadingText">Memuat aset...</div>
+      <div id="loadingText" data-t="carregando">Loading...</div>
     </div>
 
     <!-- HUD -->
@@ -202,14 +272,14 @@
       <div class="top-pill live">
         <div class="live-dot"></div>
         <span id="playerCount">0</span>
-        <span class="label">players</span>
+        <span class="label" data-t="rotuloJogadores">players</span>
       </div>
       <div class="top-center">
-        <div class="round-pill" id="roundInfo">MENUNGGU</div>
+        <div class="round-pill" id="roundInfo" data-t="rodadaAguardando">WAITING</div>
         <div class="timer-pill" id="roundTimer">--</div>
       </div>
       <div class="top-pill">
-        <span class="label">alive</span>
+        <span class="label" data-t="rotuloVivos">alive</span>
         <span id="aliveCount">0</span>
       </div>
       <button id="dashboardBtn" class="top-pill dashboard-btn" style="cursor:pointer;transition:all 0.2s;pointer-events:auto;z-index:9999;border:1px solid rgba(37,244,238,0.4);position:relative;padding:5px 8px;" title="Dashboard">
@@ -226,8 +296,8 @@
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
         </svg>
       </button>
-      <div id="connectPopup" onclick="event.stopPropagation()" style="display:none;position:fixed;top:50px;right:12px;z-index:99999;pointer-events:auto;;background:rgba(0,0,0,0.9);border:1px solid rgba(0,255,136,0.4);border-radius:12px;padding:16px;min-width:220px;backdrop-filter:blur(10px);">
-        <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;">Connect TikTok</div>
+      <div id="connectPopup" onclick="event.stopPropagation()" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99999;pointer-events:auto;background:rgba(0,0,0,0.95);border:1px solid rgba(0,255,136,0.4);border-radius:12px;padding:16px;min-width:220px;backdrop-filter:blur(10px);">
+        <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;">Connect to TikTok</div>
         <div style="display:flex;gap:8px;align-items:center;">
           <span style="color:#888;font-size:16px;">@</span>
           <input type="text" id="connectUsername" placeholder="username" onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" style="flex:1;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:6px;padding:8px 10px;color:#fff;font-size:14px;outline:none;">
@@ -240,9 +310,11 @@
       </div>
     </div>
 
+    <div id="avisoIA" data-t="avisoIA">This game contains AI-generated elements</div>
+
     <!-- Leaderboard -->
     <div id="leaderboard">
-      <div class="lb-title">Wins / Points</div>
+      <div class="lb-title" data-t="placarTitulo">Wins / Points</div>
       <div id="lbRows"></div>
     </div>
 
@@ -259,70 +331,50 @@
     <div id="guidePanel">
       <div class="guide-item" style="border-color: rgba(68,255,68,0.4); background: rgba(68,255,68,0.15);">
         <div class="guide-icon">🎮</div>
-        <div><div class="guide-label" style="color:#44ff44;">AUTO JOIN</div><div class="guide-desc">enter live = play!</div></div>
-      </div>
-      <div class="guide-item">
-        <div class="guide-icon">❤️</div>
-        <div><div class="guide-label">LIKE</div><div class="guide-desc">DORONG Super!</div></div>
+        <div><div class="guide-label" style="color:#44ff44;" data-t="guiaAutoTitulo">AUTO JOIN</div><div class="guide-desc" data-t="guiaAutoDesc">joined the live = you play!</div></div>
       </div>
       <div class="guide-item">
         <div class="guide-icon">💬</div>
-        <div><div class="guide-label">CHAT</div><div class="guide-desc">Hindar!</div></div>
+        <div><div class="guide-label" data-t="guiaComentarTitulo">COMMENT anything</div><div class="guide-desc" data-t="guiaComentarDesc">Push your opponent!</div></div>
       </div>
       <div class="guide-item">
-        <div class="guide-icon">➕</div>
-        <div><div class="guide-label">FOLLOW</div><div class="guide-desc">+Kekuatan</div></div>
-      </div>
-      <div class="guide-item">
-        <div class="guide-icon">🔄</div>
-        <div><div class="guide-label">SHARE</div><div class="guide-desc">Perisai</div></div>
-      </div>
-      <div class="guide-divider"></div>
-      <div class="guide-gift">
-        <span class="g-emoji">🌹</span><span class="g-label">= Power Up</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🍩</span><span class="g-label">= Slam</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🦁</span><span class="g-label">= Shockwave</span>
-      </div>
-      <div class="guide-gift">
-        <span class="g-emoji">🐋</span><span class="g-label">= Meteor!</span>
+        <div class="guide-icon">⚡</div>
+        <div><div class="guide-label" data-t="guiaRitmoTitulo">LIKE or COMMENT "fast"</div><div class="guide-desc" data-t="guiaRitmoDesc">Boosts your attack!</div></div>
       </div>
     </div>
 
     <!-- Voice Commentary Indicator -->
     <div id="voiceIndicator" style="display:none; position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.7); border:1px solid #ec4899; border-radius:20px; padding:6px 14px; font-size:12px; color:#ec4899; pointer-events:none; white-space:nowrap;">
       <span id="voiceSpeakerIcon" style="margin-right:4px;">🎙️</span>
-      <span id="voiceStatusText">Voice Ready</span>
+      <span id="voiceStatusText" data-t="narradorPronto">Narrator ready</span>
     </div>
 
     <!-- Voice Commentary Text (shows what AI is saying) -->
+    <div id="somAviso" style="display:none; position:absolute; top:70%; left:50%; transform:translate(-50%,-50%); z-index:60; background:rgba(0,0,0,0.85); border:2px solid #ffcc00; border-radius:14px; padding:14px 22px; font-size:18px; font-weight:700; color:#ffcc00; text-align:center; cursor:pointer;" data-t="somAviso">🔇 Tap the screen to turn the sound on</div>
     <div id="voiceSubtitle" style="display:none; position:absolute; bottom:44px; left:50%; transform:translateX(-50%); z-index:50; background:rgba(0,0,0,0.85); border-radius:12px; padding:8px 16px; font-size:13px; color:#fff; max-width:80%; text-align:center; pointer-events:none; line-height:1.4;"></div>
 
     <!-- Power Flash -->
     <div id="powerFlash"></div>
   </div>
+  <script>if (window.aplicarTextos) aplicarTextos(document); // textos fixos no idioma escolhido, antes da primeira pintura</script>
 
   <!-- Debug Panel — outside game frame, hidden on TikTok stream -->
   <div id="debugPanel">
-    <div class="debug-title">SPAWN</div>
+    <div class="debug-title">STATUS</div>
+    <div id="statusBox"></div>
+    <div class="debug-title" style="margin-top:8px;">SPAWN</div>
     <div id="spawnButtons"></div>
-    <div class="debug-title" style="margin-top:8px;">BOTS</div>
-    <button class="dbtn" onclick="spawnBots()" style="border-left:3px solid #44aaff;">+3 Bot</button>
-    <button class="dbtn" onclick="removeBots()" style="border-left:3px solid #ff4444;">Hapus Bot</button>
-    <div class="debug-title" style="margin-top:8px;">TEST GIFT</div>
+    <div class="debug-title" style="margin-top:8px;">GIFTS (TEST)</div>
     <button class="dbtn" onclick="testGift('small')" style="border-left:3px solid #44ff44;">🌹 Small</button>
     <button class="dbtn" onclick="testGift('medium')" style="border-left:3px solid #ffaa00;">⚡ Medium</button>
     <button class="dbtn" onclick="testGift('big')" style="border-left:3px solid #ff4400;">🌪️ Big</button>
     <button class="dbtn" onclick="testGift('vip')" style="border-left:3px solid #ff00ff;">☄️ VIP</button>
     <div class="debug-title" style="margin-top:8px;">ARENA</div>
-    <button class="dbtn" onclick="applyArenaTheme('blue_sky')" style="border-left:3px solid #87CEEB;">☀️ Langit</button>
+    <button class="dbtn" onclick="applyArenaTheme('blue_sky')" style="border-left:3px solid #87CEEB;">☀️ Sky</button>
     <button class="dbtn" onclick="applyArenaTheme('sunset')" style="border-left:3px solid #ff6b35;">🌅 Sunset</button>
-    <button class="dbtn" onclick="applyArenaTheme('night')" style="border-left:3px solid #1a1a4e;">🌙 Malam</button>
-    <button class="dbtn" onclick="applyArenaTheme('forest')" style="border-left:3px solid #4a7c2e;">🌲 Hutan</button>
-    <button class="dbtn" onclick="applyArenaTheme('desert')" style="border-left:3px solid #ff8c42;">🏜️ Gurun</button>
+    <button class="dbtn" onclick="applyArenaTheme('night')" style="border-left:3px solid #1a1a4e;">🌙 Night</button>
+    <button class="dbtn" onclick="applyArenaTheme('forest')" style="border-left:3px solid #4a7c2e;">🌲 Forest</button>
+    <button class="dbtn" onclick="applyArenaTheme('desert')" style="border-left:3px solid #ff8c42;">🏜️ Desert</button>
     <div class="debug-title" style="margin-top:8px;">FOCUS</div>
     <div id="focusButtons"></div>
     <div id="animSection" style="display:none;">
@@ -334,24 +386,33 @@
     <button class="dbtn" onclick="window._debugAction('gift')">Gift (B)</button>
     <button class="dbtn" onclick="window._debugAction('kill')">Kill (K)</button>
     <button class="dbtn" onclick="window._debugAction('round')">Start (R)</button>
-    <button class="dbtn" onclick="window._debugAction('auto')">Auto (A)</button>
+    <button class="dbtn" id="autoPlayBtn" onclick="window._debugAction('auto')" style="border-left:3px solid #44dd77;">Auto (A): OFF</button>
     <button class="dbtn" onclick="window._debugAction('shrink')">Shrink (S)</button>
     <button class="dbtn" id="autoCamBtn" onclick="window._debugAction('autocam')" style="border-left:3px solid #44aaff;">AutoCam: ON</button>
-    <div class="debug-title" style="margin-top:8px;">VOICE</div>
+    <div class="debug-title" style="margin-top:8px;">NARRATOR</div>
+    <button class="dbtn" id="voiceToggleBtn" onclick="toggleVoiceCommentary()" style="border-left:3px solid #ec4899;">Voice: OFF</button>
+    <button class="dbtn" onclick="testVoice()" style="border-left:3px solid #ec4899;">Test narrator</button>
+    <div class="debug-title" style="margin-top:8px;">BROWSER VOICES</div>
     <button class="dbtn" id="ttsToggleBtn" onclick="toggleTTS()" style="border-left:3px solid #ff8800;">Announcer: ON</button>
-    <button class="dbtn" onclick="testAnnouncer()" style="border-left:3px solid #ff8800;">Test Announcer</button>
+    <button class="dbtn" onclick="testAnnouncer()" style="border-left:3px solid #ff8800;">Test announcer</button>
+    <button class="dbtn" id="banterToggleBtn" onclick="toggleBanter()" style="border-left:3px solid #ff8800;">Fighter chat: OFF</button>
   </div>
   <style>
     #debugPanel {
       position: fixed; right: 10px; top: 50%; transform: translateY(-50%);
       z-index: 9999; display: flex; flex-direction: column; gap: 4px;
       background: rgba(20,20,20,0.95); border: 1px solid #333; border-radius: 10px;
-      padding: 10px; width: 110px; max-height: 80vh; overflow-y: auto;
+      padding: 10px; width: 190px; max-height: 92vh; overflow-y: auto;
     }
-    .debug-title { font-size: 12px; color: #ff8800; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; text-align: center; margin-bottom: 2px; }
+    #debugPanel > *, #debugPanel .dbtn { flex-shrink: 0; }
+    #spawnButtons, #focusButtons, #animButtons { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+    #statusBox { background: #111; border: 1px solid #333; border-radius: 6px; padding: 8px; font-size: 13px; line-height: 1.5; color: #ddd; }
+    #statusBox b { color: #fff; }
+    #statusBox .ok { color: #44dd77; } #statusBox .off { color: #ff7777; } #statusBox .warn { color: #ffcc44; }
+    .debug-title { font-size: 13px; color: #ff8800; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; text-align: center; margin-bottom: 2px; }
     .dbtn {
       background: #222; color: #ccc; border: 1px solid #444; border-radius: 6px;
-      padding: 6px 8px; font-size: 13px; cursor: pointer; text-align: left;
+      padding: 9px 10px; font-size: 15px; min-height: 36px; cursor: pointer; text-align: left;
       transition: background 0.15s;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
@@ -361,11 +422,31 @@
     @media (max-aspect-ratio: 10/16) { #debugPanel { display: none; } }
   </style>
 
+<script>
+// Atualização automática: a página confere /versao.txt a cada 4 s e recarrega sozinha quando o conteúdo muda.
+// Fica fora do script principal de propósito: mesmo que o jogo quebre, a página ainda se atualiza quando for consertado.
+// Para publicar uma mudança: gravar um valor novo em public/versao.txt (ex.: date +%s > public/versao.txt).
+(function () {
+  if (new URLSearchParams(location.search).get('recarga') === '0') return;
+  let atual = null;
+  async function conferir() {
+    try {
+      const r = await fetch('/versao.txt?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = (await r.text()).trim();
+      if (atual === null) { atual = v; return; }
+      if (v && v !== atual) location.reload();
+    } catch (e) { /* servidor fora do ar: tenta de novo na próxima */ }
+  }
+  conferir(); setInterval(conferir, 4000);
+})();
+</script>
+
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
   }
 }
 </script>
@@ -374,15 +455,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { OutlineEffect } from '/vendor/OutlineEffect.js'; // cópia local com correção de vazamento
+import { ELENCO_CARTUM } from '/elenco-cartum.js';
+
+// ===== IDIOMA =====
+// Todos os textos que o público vê ou ouve vêm de /textos.js (window.T), em inglês ou alemão.
+const IDIOMA = window.IDIOMA || 'en';
+const T = window.T || (window.TEXTOS && window.TEXTOS.en);
+const fmtNum = (x) => Number(x).toLocaleString(T.numero); // 1.5 (en) · 1,5 (de)
 
 // ===== CONFIG =====
 const MAX_PLAYERS = 20;
 const ARENA_START_RADIUS = 15;
 const ARENA_END_RADIUS = 0.5;    // circle shrinks all the way down
 const ROUND_DURATION = 90;
-const MIN_ROUND_DURATION = 30; // Minimal 30 detik sebelum round bisa berakhir       // total round time in seconds
 const ROUND_COUNTDOWN = 5;
-const MIN_PLAYERS_TO_START = 3;
+const MIN_PLAYERS_TO_START = 2; // só pessoas da live; com menos, a arena fica em espera
 const INTERMISSION_TIME = 8;
 const GRAVITY = 20;
 const BASE_PUSH = 2.5;
@@ -464,8 +552,54 @@ const MESHY_CHARACTERS = [
       dodge: 2.2, block: 2.6, spin: 4.0, tantrum: 5.0, kick: 1.6, groundslam: 3.3
     }
   },
-  { id: 'Soldier', path: '/assets/characters/Soldier/Soldier.glb', animMap: { 'Idle': 'idle', 'Walk': 'walk', 'Run': 'run', 'TPose': 'punch', 'Idle': 'hit', 'Idle': 'death', 'Idle': 'dance', 'Idle': 'slam', 'Idle': 'dodge', 'Idle': 'block', 'Idle': 'spin', 'Idle': 'tantrum', 'Idle': 'kick', 'Idle': 'groundslam' }, animDurations: { punch: 2.0, hit: 2.0, death: 2.0, dance: 2.0, slam: 2.0, dodge: 2.0, block: 2.0, spin: 2.0, tantrum: 2.0, kick: 2.0, groundslam: 2.0 } },
-];
+  // Soldier (modelo de exemplo): só tem as animações Idle, Walk e Run. Sem soco, usa o "parado".
+  // yawOffset: este modelo foi feito olhando para o lado oposto dos outros, por isso gira 180°.
+  { id: 'Soldier', path: '/assets/characters/Soldier/Soldier.glb', yawOffset: Math.PI, animMap: { 'Idle': 'idle', 'Walk': 'walk', 'Run': 'run' }, animDurations: { punch: 1.0, hit: 1.0, death: 1.0, dance: 2.0, slam: 1.0, dodge: 1.0, block: 1.0, spin: 1.0, tantrum: 1.0, kick: 1.0, groundslam: 1.0 } },
+  {
+    id: 'RICK', // TESTE local: o arquivo Rick.glb NÃO vai no GitHub (personagem de série). Se não existir, o jogo ignora este item.
+    path: '/assets/characters/RICK/Rick.glb',
+    animMap: { idle:'idle', walk:'walk', run:'run', punch:'punch', hit:'hit', death:'death',
+      dance:'dance', slam:'slam', dodge:'dodge', block:'block', spin:'spin', tantrum:'tantrum',
+      kick:'kick', groundslam:'groundslam' },
+    animDurations: { punch:0.83, hit:0.33, death:2.38, dance:1.0, slam:0.46, dodge:1.46,
+      block:1.21, spin:4.33, tantrum:2.5, kick:1.0, groundslam:1.25 }
+  },];
+// Elenco alternativo: 6 lutadores originais feitos em código (public/elenco-cartum.js).
+// Com ?elenco=classico na URL o jogo volta aos modelos .glb da lista acima.
+const ELENCO_NOVO = new URLSearchParams(location.search).get('elenco') !== 'classico';
+if (ELENCO_NOVO) MESHY_CHARACTERS.splice(0, MESHY_CHARACTERS.length, ...ELENCO_CARTUM);
+// Lutador feito em código (build) ou arquivo .glb (path): os dois devolvem { scene, animations }
+// Cada GLB é baixado e decodificado uma única vez; cada lutador recebe um clone com esqueleto próprio.
+// Geometria e texturas são compartilhadas entre os clones (marcadas para o disposeObject não as apagar).
+// Antes cada jogador baixava e decodificava o arquivo inteiro de novo (6 a 9 MB), travando a cada entrada.
+const _glbCarregados = new Map();
+function carregarGlbUmaVez(path) {
+  if (!_glbCarregados.has(path)) {
+    const promessa = loader.loadAsync(path).then(gltf => {
+      gltf.scene.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry.userData.compartilhado = true;
+        for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+          if (!m) continue;
+          for (const k in m) if (m[k] && m[k].isTexture) m[k].userData.compartilhado = true;
+        }
+      });
+      return gltf;
+    });
+    promessa.catch(() => _glbCarregados.delete(path)); // falhou: tenta de novo na próxima
+    _glbCarregados.set(path, promessa);
+  }
+  return _glbCarregados.get(path);
+}
+const carregarPersonagem = async mc => {
+  if (mc.build) return mc.build();
+  const gltf = await carregarGlbUmaVez(mc.path);
+  const scene = SkeletonUtils.clone(gltf.scene);
+  // material próprio por lutador (o clarão de golpe mexe no material); as texturas continuam compartilhadas
+  scene.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  return { scene, animations: gltf.animations };
+};
+const nomeDoPersonagem = id => T.personagens[id] || (meshyTemplates[id] && meshyTemplates[id].nome) || id;
 // Loaded Meshy data: { path, preloaded, animMap } keyed by id
 const meshyTemplates = {};
 
@@ -484,12 +618,220 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.4;
 
+// ===== ESTILO CARTUM (etapa 1): sombra em degraus + contorno =====
+// Liga por padrão; abra com ?estilo=classico para o visual antigo.
+const ESTILO_CARTUM = new URLSearchParams(location.search).get('estilo') !== 'classico';
+document.body.classList.toggle('cartum', ESTILO_CARTUM); // liga o CSS do HUD de cartum
+const CARTUM = {
+  corContorno: [0.08, 0.04, 0.15], espLutador: 0.006, espArena: 0.003,
+  niveisCor: 5,        // reduz a textura dos lutadores a poucas faixas de cor (0 = não mexe)
+  corPiso: 0xb7a8ff,   // piso chapado no lugar da textura de pedra (null = mantém a textura)
+};
+const toonDegraus = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
+toonDegraus.userData.compartilhado = true; // usada por todos os materiais toon: disposeObject não apaga
+toonDegraus.minFilter = toonDegraus.magFilter = THREE.NearestFilter;
+toonDegraus.needsUpdate = true;
+let outlineFx = null;
+if (ESTILO_CARTUM) {
+  renderer.toneMapping = THREE.NoToneMapping; // cores chapadas, sem a curva de filme
+  outlineFx = new OutlineEffect(renderer, { defaultThickness: CARTUM.espLutador, defaultColor: CARTUM.corContorno });
+}
+// Troca os materiais realistas de um modelo por toon (mantém textura) e marca o contorno.
+function cartunizar(raiz, espessura = CARTUM.espLutador, corChapada = null) {
+  if (!ESTILO_CARTUM || !raiz) return;
+  raiz.traverse(child => {
+    if (!child.isMesh || child.userData.cartum) return;
+    const converte = m => {
+      if (!m || !m.isMeshStandardMaterial) return m;
+      const t = new THREE.MeshToonMaterial({
+        name: m.name, color: m.color, map: m.map, gradientMap: toonDegraus,
+        transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, vertexColors: m.vertexColors,
+        emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
+      });
+      if (corChapada !== null) { t.map = null; t.color = new THREE.Color(corChapada); }
+      else if (t.map && CARTUM.niveisCor > 0) {
+        t.onBeforeCompile = sh => {
+          sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+            `#include <map_fragment>
+             diffuseColor.rgb = floor(diffuseColor.rgb * ${CARTUM.niveisCor}.0 + 0.5) / ${CARTUM.niveisCor}.0;`);
+        };
+        t.customProgramCacheKey = () => 'cartum-niveis-' + CARTUM.niveisCor;
+      }
+      t.userData.outlineParameters = { thickness: espessura, color: CARTUM.corContorno, visible: true };
+      m.dispose(); // as texturas continuam em uso pelo material novo
+      return t;
+    };
+    child.material = Array.isArray(child.material) ? child.material.map(converte) : converte(child.material);
+    child.userData.cartum = true;
+  });
+}
+// ----- Etapa 3: impacto de cartum (estrela + linhas, onomatopeia, amassar/esticar, clarão) -----
+function texturaCartum(desenha, tam = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = tam;
+  const g = c.getContext('2d'); g.translate(tam / 2, tam / 2); desenha(g, tam);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function caminhoEstrela(g, r, pontas) {
+  g.beginPath();
+  for (let i = 0; i < pontas * 2; i++) { const a = i * Math.PI / pontas, rr = i % 2 ? r * 0.45 : r;
+    g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+  g.closePath();
+}
+const texImpacto = ESTILO_CARTUM ? texturaCartum((g, tam) => {
+  g.lineCap = 'round'; g.strokeStyle = '#fff8e0';
+  for (let i = 0; i < 14; i++) { const a = i * 0.449, r0 = tam * 0.30, r1 = tam * (0.38 + (i % 3) * 0.045);
+    g.lineWidth = 3 + (i % 4) * 1.5; g.beginPath();
+    g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke(); }
+  g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#140a26';
+  caminhoEstrela(g, tam * 0.27, 8); g.fillStyle = '#ffd23f'; g.fill(); g.stroke();
+  caminhoEstrela(g, tam * 0.14, 8); g.fillStyle = '#ffffff'; g.fill();
+}) : null;
+const texPalavras = ESTILO_CARTUM ? T.palavrasCartum.map(txt => texturaCartum((g, tam) => {
+  g.rotate(-0.12); g.font = `${tam * 0.3}px Impact, "Arial Black", sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = tam * 0.07; g.strokeStyle = '#140a26'; g.strokeText(txt, 0, 0);
+  g.fillStyle = '#ff5d5d'; g.fillText(txt, 0, 0);
+})) : [];
+const cartumFx = []; // sprites vivos: { sp, vida, dur, tam, sobe }
+function cartumSprite(tex, x, y, z, tam, dur, sobe = 0) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true,
+    rotation: (Math.random() - 0.5) * 0.9 }));
+  sp.position.set(x, y, z); sp.scale.setScalar(0.01); sp.renderOrder = 999;
+  scene.add(sp); cartumFx.push({ sp, vida: 0, dur, tam, sobe });
+}
+function matsDoLutador(p) {
+  if (!p._matsCartum) { p._matsCartum = [];
+    p.model.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && m.emissive) p._matsCartum.push(m); }); }
+  return p._matsCartum;
+}
+// Chamado quando um soco acerta: quem bate estica, quem apanha amassa e pisca.
+function cartumImpacto(atacante, alvo, nx, nz, forte) {
+  if (!ESTILO_CARTUM) return;
+  cartumSprite(texImpacto, alvo.x - nx * 0.35, alvo.y + 1.1, alvo.z - nz * 0.35, forte ? 2.2 : 1.1, forte ? 0.24 : 0.16);
+  alvo._amassa = forte ? 1 : 0.5; atacante._estica = forte ? 1 : 0.6; alvo._clarao = 0.07;
+  if (forte) {
+    cartumSprite(texPalavras[Math.floor(Math.random() * texPalavras.length)], alvo.x, alvo.y + 2.3, alvo.z, 1.9, 0.55, 1.2);
+    cartumCameraSoco(1);
+  }
+}
+// Teste manual pelo console: cartumTeste() dispara um impacto forte entre dois lutadores vivos.
+window.cartumTeste = () => {
+  const vivos = [...players.values()].filter(p => p.alive && p.model);
+  if (vivos.length < 2) return 'needs 2 fighters';
+  const [a, b] = vivos; cartumImpacto(a, b, 1, 0, true); return `${a.nickname} -> ${b.nickname}`;
+};
+function atualizarCartumFx(dt) {
+  if (!ESTILO_CARTUM) return;
+  for (let i = cartumFx.length - 1; i >= 0; i--) {
+    const f = cartumFx[i]; f.vida += dt; const k = f.vida / f.dur;
+    if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); cartumFx.splice(i, 1); continue; }
+    const entra = Math.min(1, k / 0.3), pulo = 1 + 2.2 * Math.pow(entra - 1, 3) + 1.2 * Math.pow(entra - 1, 2); // passa do ponto e volta
+    f.sp.scale.setScalar(f.tam * Math.max(0.01, pulo)); f.sp.position.y += f.sobe * dt;
+    f.sp.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+  }
+  players.forEach(p => {
+    if (!p.model) return;
+    const a = p._amassa || 0, e = p._estica || 0;
+    if (a > 0 || e > 0 || p._escalaSuja) {
+      const base = p._escalaBase ?? (p._escalaBase = p.model.scale.x);
+      const onda = Math.cos((1 - a) * 9) * a;            // balança enquanto volta ao normal
+      const sy = 1 - 0.24 * onda + 0.10 * e, sxz = 1 + 0.20 * onda - 0.07 * e;
+      p.model.scale.set(base * sxz, base * sy, base * sxz);
+      p._amassa = Math.max(0, a - dt * 3.2); p._estica = Math.max(0, e - dt * 6);
+      p._escalaSuja = p._amassa > 0 || p._estica > 0;    // garante um último quadro na escala exata
+    }
+    if (p._clarao !== undefined) {
+      p._clarao -= dt; const v = p._clarao > 0 ? 0.55 : 0;
+      for (const m of matsDoLutador(p)) m.emissive.setScalar(v);
+      if (p._clarao <= 0) p._clarao = undefined;
+    }
+  });
+}
+
+// ----- Etapa 5: câmera de impacto (aproxima, inclina e treme; some sozinha em ~0,3 s) -----
+// É aplicada só na hora de desenhar e desfeita em seguida, para não brigar com a câmera automática.
+const CAM_SOCO = { zoomGraus: 7, inclinacao: 0.07, tremor: 0.22, queda: 3.4 };
+let camSoco = 0, camSocoLado = 1, camSocoAntes = performance.now();
+const camGuardada = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 55 };
+const camUltimo = { fov: 55, rolo: 0 }; // só para inspeção: cartumCamera()
+function cartumCameraSoco(forca = 1) {
+  if (!ESTILO_CARTUM || camSoco > 0.45) return;      // não reinicia no meio de outro impacto
+  camSoco = Math.min(1, forca); camSocoLado = Math.random() < 0.5 ? -1 : 1;
+}
+function cartumCameraAntes() {
+  const agora = performance.now(), dt = Math.min(0.1, (agora - camSocoAntes) / 1000); camSocoAntes = agora;
+  camGuardada.pos.copy(camera.position); camGuardada.quat.copy(camera.quaternion); camGuardada.fov = camera.fov;
+  camUltimo.fov = camera.fov; camUltimo.rolo = 0;
+  if (camSoco <= 0) return;
+  const k = camSoco * camSoco;                        // forte no começo, some suave
+  camera.fov = camGuardada.fov - CAM_SOCO.zoomGraus * k; camera.updateProjectionMatrix();
+  camera.rotateZ(camSocoLado * CAM_SOCO.inclinacao * k);
+  camera.translateX((Math.random() - 0.5) * CAM_SOCO.tremor * k);
+  camera.translateY((Math.random() - 0.5) * CAM_SOCO.tremor * k);
+  camUltimo.fov = camera.fov; camUltimo.rolo = camSocoLado * CAM_SOCO.inclinacao * k;
+  camSoco = Math.max(0, camSoco - dt * CAM_SOCO.queda);
+}
+function cartumCameraDepois() {
+  camera.position.copy(camGuardada.pos); camera.quaternion.copy(camGuardada.quat);
+  if (camera.fov !== camGuardada.fov) { camera.fov = camGuardada.fov; camera.updateProjectionMatrix(); }
+}
+window.cartumCamera = () => ({ fov: +camUltimo.fov.toFixed(2), rolo: +camUltimo.rolo.toFixed(3), soco: +camSoco.toFixed(2) });
+
+// ----- Etapa 2: cenário chapado, uma paleta por tema (as chaves são as de ARENA_THEMES) -----
+// ceu = faixas de cima para baixo, sem degradê. Com CARTUM.corPiso = null a arena mantém a textura.
+const CARTUM_PALETAS = {
+  blue_sky: { nome: 'Day',        ceu: ['#3aa0ff', '#62bbff', '#9bd8ff', '#d9f2ff'], mar: '#1f7ad1', piso: '#f2c879', nuvem: '#ffffff', borda: '#ff5d5d' },
+  sunset:   { nome: 'Sunset', ceu: ['#3a1e6e', '#8a2f7a', '#ff6b4a', '#ffc45e'], mar: '#4a2a8a', piso: '#e88a5a', nuvem: '#ffb07a', borda: '#ffd23f' },
+  night:    { nome: 'Night',      ceu: ['#0d0b2e', '#1b1650', '#2e2378', '#4a35a0'], mar: '#15124a', piso: '#b7a8ff', nuvem: '#6f63c9', borda: '#ffd23f' },
+  forest:   { nome: 'Forest',   ceu: ['#1f6b4a', '#38a169', '#8fd67a', '#e6f7a8'], mar: '#1c7a6a', piso: '#c9e06a', nuvem: '#f4ffd9', borda: '#ff5d5d' },
+  desert:   { nome: 'Candy',       ceu: ['#ff5fa2', '#ff8fb8', '#ffc27a', '#fff0b8'], mar: '#7a3fd1', piso: '#9be06a', nuvem: '#fff3d6', borda: '#7a3fd1' },
+};
+let paletaCartumAtual = 'blue_sky';
+function pintar(raiz, cor) {
+  raiz.traverse(o => { if (o.isMesh) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && m.color) m.color.set(cor); });
+}
+function aplicarPaletaCartum(nome = paletaCartumAtual) {
+  const pal = CARTUM_PALETAS[nome]; if (!pal) return;
+  paletaCartumAtual = nome;
+  const c = document.createElement('canvas'); c.width = 1; c.height = 256;
+  const g = c.getContext('2d'), h = 256 / pal.ceu.length;
+  pal.ceu.forEach((cor, i) => { g.fillStyle = cor; g.fillRect(0, Math.round(i * h), 1, Math.ceil(h)); });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  if (scene.background && scene.background.dispose) scene.background.dispose();
+  scene.background = tex;
+  if (typeof ocean !== 'undefined' && ocean) { cartunizar(ocean, 0); pintar(ocean, pal.mar); ocean.material.userData.outlineParameters.visible = false; }
+  if (typeof cloudGroup !== 'undefined') { cartunizar(cloudGroup, CARTUM.espArena); pintar(cloudGroup, pal.nuvem); }
+  if (typeof edgeRing !== 'undefined') edgeRing.material.color.set(pal.borda);
+  if (typeof arenaMesh !== 'undefined' && arenaMesh && CARTUM.corPiso !== null) pintar(arenaMesh, pal.piso);
+}
+
+// O OutlineEffect contorna toda malha; aqui desligamos o contorno do que não foi cartunizado
+// (partículas, mar, nuvens, auras), inclusive do que nasce no meio da partida.
+function desligarContornoDoResto() {
+  scene.traverse(o => {
+    if (!o.isMesh || o.userData.cartum || o.userData.semContorno) return;
+    // efeitos com brilho (emissive) viram cor chapada, sem depender de luz
+    const chapar = m => {
+      if (!m || !m.isMeshStandardMaterial || !(m.emissiveIntensity > 0) || m.emissive.getHex() === 0) return m;
+      const b = new THREE.MeshBasicMaterial({ color: m.color, map: m.map, transparent: m.transparent,
+        opacity: m.opacity, side: m.side, depthWrite: m.depthWrite, blending: m.blending });
+      m.dispose(); return b;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(chapar) : chapar(o.material);
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (m && !m.userData.outlineParameters) m.userData.outlineParameters = { visible: false };
+    }
+    o.userData.semContorno = true;
+  });
+}
+
 const scene = new THREE.Scene();
 
 // ===== ARENA THEMES =====
 window.ARENA_THEMES = {
   'blue_sky': {
-    name: 'Langit Biru',
+    name: 'Blue Sky',
     sky: ['#4A90D9', '#87CEEB', '#B0E0E6', '#E0F0FF', '#FFFFFF'],
     ocean: '#006994',
     arena: '#c4956a',
@@ -503,21 +845,21 @@ window.ARENA_THEMES = {
     fog: '#4a1942'
   },
   'night': {
-    name: 'Malam Hari',
+    name: 'Night',
     sky: ['#0a0a2e', '#1a1a4e', '#2a2a6e', '#3a3a8e', '#4a4aae'],
     ocean: '#0a0a3e',
     arena: '#2a2a2a',
     fog: '#1a1a3e'
   },
   'forest': {
-    name: 'Hutan',
+    name: 'Forest',
     sky: ['#2d5016', '#4a7c2e', '#6ba340', '#8fc460', '#b5e48c'],
     ocean: '#1a4010',
     arena: '#5c4033',
     fog: '#2d5016'
   },
   'desert': {
-    name: 'Gurun',
+    name: 'Desert',
     sky: ['#ff6b35', '#ff8c42', '#ffa62b', '#ffc078', '#ffe0b2'],
     ocean: '#c19a6b',
     arena: '#d4a76a',
@@ -532,6 +874,11 @@ window.applyArenaTheme = function(themeName) {
   if (!theme) return;
   
   currentTheme = themeName;
+  if (ESTILO_CARTUM && CARTUM_PALETAS[themeName]) {   // estilo cartum: paleta chapada no lugar do degradê
+    aplicarPaletaCartum(themeName);
+    addNotification(`🎨 ${T.arenaAviso(T.arenasCartum[themeName] || CARTUM_PALETAS[themeName].nome)}`, 'power');
+    return;
+  }
   
   // Update sky
   const skyCanvas = document.createElement('canvas');
@@ -558,7 +905,7 @@ window.applyArenaTheme = function(themeName) {
   // Arena color TIDAK diubah — GLB model punya texture sendiri
   // Mengubah warna akan membuat arena gelap karena texture menimpa warna
   
-  addNotification(`🏔️ Arena: ${theme.name}`, 'power');
+  addNotification(`🏔️ ${T.arenaAviso(T.arenasClassico[themeName] || theme.name)}`, 'power');
 }
 
 // Fog disabled for bright sky effect
@@ -587,6 +934,7 @@ function resize() {
   const h = canvas.parentElement.clientHeight;
   renderer.setSize(w, h);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  canvas.parentElement.style.setProperty('--hud', Math.max(1, Math.min(3.2, w / 440)).toFixed(3));
 }
 resize();
 window.addEventListener('resize', resize);
@@ -601,8 +949,12 @@ sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 60;
 scene.add(sun);
 
-scene.add(new THREE.AmbientLight(0x8899bb, 0.8));
-scene.add(new THREE.HemisphereLight(0x88bbff, 0xaa8866, 1.0));
+const luzAmbiente = new THREE.AmbientLight(0x8899bb, 0.8);
+const luzCeu = new THREE.HemisphereLight(0x88bbff, 0xaa8866, 1.0);
+scene.add(luzAmbiente, luzCeu);
+if (ESTILO_CARTUM) { // sem tone mapping a luz antiga estoura: reduz para manter a cor da textura
+  sun.intensity = 1.7; luzAmbiente.intensity = 0.55; luzCeu.intensity = 0.7;
+}
 
 // Sky gradient
 // ===== SKY UPGRADE - Arena floating in sky =====
@@ -820,6 +1172,32 @@ function ensureAudio() {
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
+
+// O navegador bloqueia som até o primeiro clique/tecla. No primeiro gesto: libera os efeitos e a voz.
+function liberarSom() {
+  try { ensureAudio(); } catch (e) { /* sem Web Audio */ }
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* sem voz do navegador */ }
+  const aviso = document.getElementById('somAviso');
+  if (aviso) aviso.style.display = 'none';
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.removeEventListener(ev, liberarSom, true));
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, liberarSom, true));
+// Mostra o aviso só se o navegador ainda não recebeu nenhum clique nesta página
+// e só se o som estiver mesmo bloqueado (o navegador embutido do TikTok LIVE Studio costuma liberar sozinho).
+// O aviso some sozinho em 8 s, para nunca ficar preso na transmissão. Com ?aviso=0 no endereço ele nem aparece.
+setTimeout(() => {
+  if (new URLSearchParams(location.search).get('aviso') === '0') return;
+  const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : false;
+  if (ativo) return;
+  try { ensureAudio(); } catch (e) { /* sem Web Audio */ }
+  setTimeout(() => {
+    const aviso = document.getElementById('somAviso');
+    if (!aviso || (audioCtx && audioCtx.state === 'running')) return;   // som já liberado: nada a avisar
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) return;
+    aviso.style.display = 'block';
+    setTimeout(() => { aviso.style.display = 'none'; }, 8000);
+  }, 400);
+}, 1500);
 
 // Master volume
 const SOUND_VOLUME = 0.35;
@@ -1144,15 +1522,21 @@ async function loadAssets() {
 
   // Load arena GLB
   try {
-    const arenaGltf = await loader.loadAsync('/assets/base.glb');
+    // No cartum com piso de cor lisa, usa a arena sem texturas (0,2 MB); a textura seria baixada e descartada.
+    const arenaLeve = ESTILO_CARTUM && CARTUM.corPiso !== null;
+    const arenaGltf = arenaLeve
+      ? await loader.loadAsync('/assets/base-leve.glb').catch(() => loader.loadAsync('/assets/base.glb'))
+      : await loader.loadAsync('/assets/base.glb');
     arenaMesh = arenaGltf.scene;
     arenaMesh.scale.setScalar(ARENA_BASE_SCALE);
     arenaMesh.position.y = 0; // Adjust if needed
     arenaMesh.traverse(child => {
       if (child.isMesh) { child.receiveShadow = true; child.castShadow = true; }
     });
+    cartunizar(arenaMesh, CARTUM.espArena, CARTUM.corPiso);
     scene.add(arenaMesh);
-    updateProgress('Arena loaded');
+    if (ESTILO_CARTUM) aplicarPaletaCartum();
+    updateProgress(T.arenaCarregada);
     console.log('Arena GLB loaded OK');
   } catch (e) {
     console.warn('Arena GLB failed, using fallback cylinder:', e.message);
@@ -1162,15 +1546,18 @@ async function loadAssets() {
     arenaMesh = new THREE.Mesh(fallbackGeo, fallbackMat);
     arenaMesh.receiveShadow = true;
     arenaMesh.position.y = -0.25;
+    cartunizar(arenaMesh, CARTUM.espArena, CARTUM.corPiso);
     scene.add(arenaMesh);
+    if (ESTILO_CARTUM) aplicarPaletaCartum();
     loaded++;
   }
 
   // Pre-load Meshy characters (verify they exist + warm browser cache)
   for (const mc of MESHY_CHARACTERS) {
     try {
-      const gltf = await loader.loadAsync(mc.path);
-      meshyTemplates[mc.id] = { path: mc.path, preloaded: true, animMap: mc.animMap, animDurations: mc.animDurations || {} };
+      const gltf = await carregarPersonagem(mc);
+      meshyTemplates[mc.id] = { path: mc.path, build: mc.build, nome: mc.nome, preloaded: true, animMap: mc.animMap, animDurations: mc.animDurations || {}, yawOffset: mc.yawOffset || 0, ...medirSoco(gltf, mc) };
+      console.log(`Soco ${mc.id}: alcance ${meshyTemplates[mc.id].punchReach.toFixed(2)} m, pico em ${meshyTemplates[mc.id].punchPeakSec.toFixed(2)} s`);
       updateProgress(`${mc.id} (${gltf.animations.length} anims: ${gltf.animations.map(a => a.name).join(', ')})`);
       console.log(`Meshy ${mc.id} preloaded OK — ${gltf.animations.length} animations`);
     } catch (e) { console.warn(`Meshy ${mc.id} failed:`, e.message); loaded++; }
@@ -1184,37 +1571,6 @@ async function loadAssets() {
 // ===== ROUND STATE MACHINE =====
 // WAITING → COUNTDOWN → ACTIVE → ENDED → INTERMISSION → WAITING
 let roundState = 'WAITING';
-let waitingTimer = 0; // Timer untuk auto-add viewers
-const WAITING_TIMEOUT = 5;
-let botsEnabled = false;
-let botRespawnCount = 0;
-let botsReady = false;
-const BOT_NAMES = [
-  // Nama Indonesia populer
-  'Budi', 'Andi', 'Sari', 'Rizky', 'Putri', 'Agus', 'Rina', 'Dimas', 'Lestari',
-  'Bayu', 'Citra', 'Eka', 'Fitri', 'Gilang', 'Hana', 'Irfan', 'Joko', 'Kartika', 'Lukman',
-  'Maya', 'Nanda', 'Oscar', 'Putra', 'Qori', 'Sinta', 'Tono', 'Ulya', 'Vina',
-  'Wawan', 'Xena', 'Yoga', 'Zahra', 'Aldi', 'Bella', 'Cahya', 'Danu', 'Fajar',
-  'Gita', 'Hadi', 'Indra', 'Jihan', 'Kurnia', 'Lia', 'Mega', 'Nia', 'Omar', 'Prita',
-  // Nama tambahan Indonesia
-  'Adit', 'Bima', 'Citra', 'Deni', 'Eko', 'Fina', 'Gilang', 'Hendra', 'Imam', 'Jarwo',
-  'Kevin', 'Laras', 'Melati', 'Niko', 'Owi', 'Putri', 'Rahmat', 'Salsa', 'Tari', 'Udin',
-  'Vino', 'Wati', 'Yanti', 'Zidan', 'Amel', 'Bram', 'Cakra', 'Dian', 'Ervan', 'Farhan',
-  'Ghina', 'Hana', 'Ica', 'Jaka', 'Kania', 'Leo', 'Mega', 'Nabil', 'Opik', 'Putra',
-  // Nama panggilan/gaul
-  'Abe', 'Bowo', 'Coki', 'Dede', 'Emon', 'Fafa', 'Gugun', 'Hengky', 'Iwan', 'Jeki',
-  'Koko', 'Luki', 'Memet', 'Nopal', 'Ojon', 'Pepeng', 'Rian', 'Sultan', 'Tegar', 'Ucok',
-  'Vicky', 'Wira', 'Yusuf', 'Zaki', 'Aji', 'Beni', 'Candra', 'Dwiki', 'Erik', 'Fadli',
-  'Gerry', 'Heri', 'Ilham', 'Joni', 'Kiki', 'Lutfi', 'Maman', 'Nando', 'Opung', 'Pandu',
-  // Nama karakter/fun
-  'Raja_Banteng', 'Ratu_Lebah', 'Si_Ganteng', 'Si_Cantik', 'Jagoan_Kampung',
-  'Pemain_Pro', 'Master_Gaming', 'Sultan_Battle', 'Raja_Arena', 'Dewa_Fight',
-  'Pahlawan', 'Penantang', 'Petarung', 'Juara', 'Legenda',
-  'Ksatria_Hitam', 'Naga_Api', 'Elang_Laut', 'Harimau_Sumatra', 'Gajah_Perkasa',
-  'Serigala_Malam', 'Rajawali_Emas', 'Macan_Tutul', 'Burung_Garuda', 'Kuda_Lumping',
-  'Si_Badak', 'Kapten_Arena', 'Ratu_Selatan', 'Pangeran_Timur', 'Putri_Barat'
-];
-let botCount = 0;
 let roundTimer = 0;
 let roundNumber = 0;
 // shrinkElapsed removed — using roundTimer for linear shrink
@@ -1223,28 +1579,27 @@ let countdownValue = 0;
 function setRoundState(state) {
   console.log(`[STATE] ${roundState} → ${state} (players=${players.size} alive=${countAlivePlayers()})`);
   roundState = state;
+  avisarCanhao({ tipo: 'rodada', estado: state }); // só no modo ponte
   const info = document.getElementById('roundInfo');
   const timer = document.getElementById('roundTimer');
 
   switch (state) {
     case 'WAITING':
-      botsEnabled = false; // Reset supaya bot bisa spawn lagi
-      botsReady = false;
-      botRespawnCount = 0; // Reset respawn counter
-      info.textContent = 'MENUNGGU';
-      timer.textContent = '--';
+      info.textContent = T.rodadaAguardando;
+      timer.textContent = `${players.size}/${MIN_PLAYERS_TO_START}`; // contador de pessoas (ex.: 1/2)
       timer.classList.remove('urgent');
-      showBanner('MENUNGGU', `Menunggu pemain...`);
+      showBanner(T.bannerAguardando, T.bannerAguardandoSub);
       arenaRadius = ARENA_START_RADIUS;
       updateArenaVisuals();
-      waitingTimer = 0; // Reset timer
       break;
 
     case 'COUNTDOWN':
       roundNumber++;
+      clearStaleVoice(); // não deixa falas da rodada anterior tocarem na nova
       countdownValue = ROUND_COUNTDOWN;
-      info.textContent = `RONDE ${roundNumber}`;
-      showBanner(String(ROUND_COUNTDOWN), 'Bersiap!');
+      window._ultimoCountdown = null;
+      info.textContent = T.rodada(roundNumber);
+      showBanner(String(ROUND_COUNTDOWN), T.preparem);
       announcer.announceRoundStart(roundNumber);
       // Voice: announce round start
       const pNames = [];
@@ -1278,10 +1633,10 @@ function setRoundState(state) {
       break;
 
     case 'ACTIVE':
-      info.textContent = `RONDE ${roundNumber}`;
+      info.textContent = T.rodada(roundNumber);
       roundTimer = ROUND_DURATION;
       hideBanner();
-      showBanner('GO!', '');
+      showBanner(T.luta, '');
       SFX.fight();
       setTimeout(hideBanner, 1500);
       // Voice: round start call
@@ -1299,7 +1654,7 @@ function setRoundState(state) {
       if (winner) {
         winner.wins++;
         winner.score += 100;
-        showBanner(`${winner.nickname} MENANG!`, `${winner.wins} menang — ${winner.roundKills} poin`);
+        showBanner(T.venceu(winner.nickname), T.venceuSub(winner.wins, winner.roundKills));
         announcer.announceWinner(winner.nickname);
         // Teleport winner to arena center for victory dance
         winner.x = 0; winner.z = 0; winner.y = 0.25;
@@ -1360,7 +1715,7 @@ function setRoundState(state) {
           }, 2000);
         });
       } else {
-        showBanner('SERI!', 'Tidak ada yang selamat...');
+        showBanner(T.empate, T.empateSub);
         announcer.announceDraw();
         queueVoiceEvent('battle_ring_draw', { round: roundNumber }, 4);
         players.forEach(p => {
@@ -1384,58 +1739,17 @@ function setRoundState(state) {
 
     case 'INTERMISSION':
       roundTimer = INTERMISSION_TIME;
-      info.textContent = 'RONDE BERIKUTNYA';
+      info.textContent = T.proximaRodada;
       hideBanner();
       break;
   }
-}
-
-// ===== BOT SYSTEM =====
-function spawnBot() {
-  botCount++;
-  const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
-  const botData = {
-    uniqueId: `bot_${botCount}_${Date.now()}`,
-    nickname: name,
-    profilePic: '',
-    // random character
-  };
-  createPlayer(botData);
-  addNotification(`<strong>${name}</strong> masuk arena!`, 'power');
-  return botData;
-}
-
-function spawnBots(count) {
-  const actualCount = count || (2 + Math.floor(Math.random() * 6));
-  for (let i = 0; i < actualCount; i++) {
-    setTimeout(() => spawnBot(), i * 500);
-  }
-  botsEnabled = true;
-  botsReady = true;
-  addNotification(`${actualCount} petarung masuk arena!`, 'power');
-}
-
-function removeBots() {
-  const botsToRemove = [];
-  players.forEach((p, id) => {
-    if (p.uniqueId.startsWith('bot_')) {
-      botsToRemove.push(id);
-    }
-  });
-  botsToRemove.forEach(id => {
-    removePlayer(id);
-  });
-  botsEnabled = false;
-  botCount = 0;
-  updatePlayerCount();
-  addNotification('Bot dikeluarkan!', '');
 }
 
 // Test gift function
 function testGift(tier) {
   const alive = cachedAlivePlayers;
   if (alive.length === 0) {
-    addNotification('Tidak ada pemain!', '');
+    addNotification('No players!', '');
     return;
   }
   const target = alive[Math.floor(Math.random() * alive.length)];
@@ -1460,77 +1774,18 @@ function testGift(tier) {
   });
 }
 
-// Auto-logic bot bergerak
-function updateBots(dt) {
-  if (!botsEnabled) return;
-  
-  players.forEach(p => {
-    if (!p.uniqueId.startsWith('bot_') || !p.alive) return;
-    
-    // Bot bergerak acak (lebih sering)
-    if (Math.random() < 0.05) { // 5% chance per frame untuk ganti arah
-      p.targetX = (Math.random() - 0.5) * 12;
-      p.targetZ = (Math.random() - 0.5) * 12;
-    }
-    
-    // Bot pukul player lain (lebih sering)
-    if (Math.random() < 0.02) { // 2% chance per frame untuk pukul
-      const targets = Array.from(players.values()).filter(t => 
-        t.uniqueId !== p.uniqueId && t.alive
-      );
-      if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
-        const dx = target.x - p.x;
-        const dz = target.z - p.z;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 4) {
-          // Bot pukul player
-          target.vx += (dx / dist) * 4;
-          target.vz += (dz / dist) * 4;
-          target.vy = 1.5;
-          target.onGround = false;
-          target.lastPushedBy = p.uniqueId;
-          setPlayerAnim(target, 'hit', 2);
-          target.hitTimer = 0.5;
-        }
-      }
-    }
-  });
-}
-
 function updateRoundState(dt) {
   switch (roundState) {
     case 'WAITING': {
-      const alive = countAlivePlayers();
-      waitingTimer += dt;
-
-      if (alive >= MIN_PLAYERS_TO_START) {
-        // Sudah cukup pemain, langsung mulai
+      // Conta todos os lutadores cadastrados, não só os vivos: quem caiu na rodada anterior
+      // continua na arena e revive no COUNTDOWN.
+      const n = players.size;
+      if (n >= MIN_PLAYERS_TO_START) {
         setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-      } else if (alive >= 1 && !botsEnabled) {
-        // Ada viewer tapi kurang dari 3 → langsung spawn bot
-        const botsNeeded = MIN_PLAYERS_TO_START - alive;
-        botsEnabled = true;
-        spawnBots(botsNeeded);
-        addNotification(`${botsNeeded} bot masuk bantu!`, 'power');
-      } else if (botsReady && countAlivePlayers() >= 1) {
-        // Bot sudah siap + ada viewer, mulai
-        setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-        botsReady = false;
-      } else if (waitingTimer >= 5 && !botsEnabled) {
-        // 5 detik habis, ga ada viewer → spawn bot aja
-        botsEnabled = true;
-        spawnBots(3);
-        addNotification('Bot masuk arena!', 'power');
-      } else if (botsReady) {
-        // Bot sudah siap (walau ga ada viewer), mulai aja
-        setRoundState('COUNTDOWN');
-        waitingTimer = 0;
-        botsReady = false;
       } else {
-        document.getElementById('roundTimer').textContent = botsEnabled ? 'Memuat...' : `Menunggu... (${Math.ceil(Math.max(0, 5 - waitingTimer))}s)`;
+        const timerEl = document.getElementById('roundTimer');
+        const texto = `${n}/${MIN_PLAYERS_TO_START}`;
+        if (timerEl.textContent !== texto) timerEl.textContent = texto; // escreve no DOM só quando muda
       }
       break;
     }
@@ -1541,9 +1796,12 @@ function updateRoundState(dt) {
         setRoundState('ACTIVE');
       } else {
         const v = Math.ceil(countdownValue);
-        document.getElementById('roundTimer').textContent = v;
-        showBanner(String(v), v === 1 ? 'MAJU!' : 'Bersiap!');
-        SFX.countdown();
+        if (v !== window._ultimoCountdown) { // antes refazia faixa, layout e som a cada quadro
+          window._ultimoCountdown = v;
+          document.getElementById('roundTimer').textContent = v;
+          showBanner(String(v), v === 1 ? T.ja : T.preparem);
+          SFX.countdown();
+        }
       }
       break;
 
@@ -1558,8 +1816,10 @@ function updateRoundState(dt) {
       // Countdown timer display
       const display = Math.ceil(timeLeft);
       const timerEl = document.getElementById('roundTimer');
-      timerEl.textContent = display;
-      timerEl.classList.toggle('urgent', display <= 15);
+      if (timerEl.textContent !== String(display)) { // escreve no DOM só quando o número muda
+        timerEl.textContent = display;
+        timerEl.classList.toggle('urgent', display <= 15);
+      }
       // Shrink warning beep at key moments
       if (display === 60 || display === 30 || display === 15 || display === 10 || display <= 5) {
         if (!window._lastShrinkBeep || window._lastShrinkBeep !== display) {
@@ -1573,49 +1833,12 @@ function updateRoundState(dt) {
 
       // Check win condition
       const alive = countAlivePlayers();
-      const roundElapsed = ROUND_DURATION - timeLeft;
-      document.getElementById('aliveCount').textContent = alive;
+      const vivosEl = document.getElementById('aliveCount');
+      if (vivosEl.textContent !== String(alive)) vivosEl.textContent = alive;
 
-      // Auto-spawn bots kalau kurang dari 3 pemain di tengah permainan
-      if (alive < 3 && botsEnabled && botRespawnCount < 5 && roundElapsed > 5) {
-        const botsAlive = Array.from(players.values()).filter(p =>
-          p.uniqueId.startsWith('bot_') && p.alive
-        ).length;
-        const viewersAlive = alive - botsAlive;
-        // Spawn bot untuk jaga minimal 3 pemain total
-        const botsNeeded = 3 - alive;
-        if (botsNeeded > 0) {
-          spawnBots(botsNeeded);
-          botRespawnCount++;
-          addNotification(`${botsNeeded} petarung baru masuk!`, 'power');
-        }
-      }
-
-      if (alive <= 1 && roundElapsed >= MIN_ROUND_DURATION) {
-        // Last player standing — end only after minimum duration
-        if (alive === 0) {
-          // Tidak ada yang hidup — spawn bot lagi, jangan end
-          if (botRespawnCount < 5) {
-            spawnBots(1 + Math.floor(Math.random() * 4));
-            botRespawnCount++;
-          } else {
-            setRoundState('ENDED');
-          }
-        } else {
-          setRoundState('ENDED');
-        }
-      } else if (alive <= 1 && roundElapsed < MIN_ROUND_DURATION) {
-        // Still too early — spawn more bots if needed
-        if (botsEnabled && alive <= 1) {
-          const botsAlive = Array.from(players.values()).filter(p =>
-            p.uniqueId.startsWith('bot_') && p.alive
-          ).length;
-          if (botsAlive === 0 && botRespawnCount < 5) {
-            spawnBots(1 + Math.floor(Math.random() * 4));
-            botRespawnCount++;
-            addNotification('Bot tambahan masuk!', 'power');
-          }
-        }
+      if (alive <= 1) {
+        // Sobrou 1 vivo (vence) ou ninguém (vence quem tem mais pontos na rodada): fim na hora
+        setRoundState('ENDED');
       } else if (timeLeft <= 0) {
         // Timer ran out with multiple alive — pick winner by kills/score
         setRoundState('ENDED');
@@ -1633,7 +1856,7 @@ function updateRoundState(dt) {
       document.getElementById('roundTimer').textContent = Math.ceil(Math.max(0, roundTimer));
 
       // Auto-ganti tema setiap 3 round
-      if (roundNumber % 3 === 0 && roundTimer <= 0) {
+      if ((ESTILO_CARTUM || roundNumber % 3 === 0) && roundTimer <= 0) { // no cartum troca a paleta a cada round
         const themes = Object.keys(ARENA_THEMES);
         const currentIndex = themes.indexOf(currentTheme);
         const nextTheme = themes[(currentIndex + 1) % themes.length];
@@ -1641,19 +1864,8 @@ function updateRoundState(dt) {
       }
 
       if (roundTimer <= 0) {
-        // Pastikan minimal 3 pemain sebelum round berikutnya
-        const alive = countAlivePlayers();
-        if (alive < 3) {
-          const botsNeeded = 3 - alive;
-          spawnBots(botsNeeded);
-          botsEnabled = true;
-          addNotification(`${botsNeeded} petarung baru masuk!`, 'power');
-        }
-        if (countAlivePlayers() >= MIN_PLAYERS_TO_START || players.size >= MIN_PLAYERS_TO_START) {
-          setRoundState('COUNTDOWN');
-        } else {
-          setRoundState('WAITING');
-        }
+        // Próxima rodada só com o mínimo de pessoas cadastradas; senão, volta à espera
+        setRoundState(players.size >= MIN_PLAYERS_TO_START ? 'COUNTDOWN' : 'WAITING');
       }
       break;
     }
@@ -1692,6 +1904,7 @@ function showBanner(title, sub) {
   const el = document.getElementById('roundBanner');
   document.getElementById('bannerTitle').textContent = title;
   document.getElementById('bannerSub').textContent = sub;
+  if (ESTILO_CARTUM) { el.classList.remove('show'); void el.offsetWidth; } // reinicia a entrada da palavra
   el.classList.add('show');
 }
 function hideBanner() {
@@ -1702,10 +1915,53 @@ function hideBanner() {
 const players = new Map();
 window.players = players;  // Expose untuk banter TTS
 
+// ===== Medição de golpes (diagnóstico) =====
+const HAND_BONE_RE = /^(mixamorig)?(Left|Right)Hand$|^hand_[lr]_\d+$/;
+window.golpeLog = [];
+function golpeInicio(p, target) {
+  if (!p._hands) p._hands = Object.entries(p.boneMap || {}).filter(([n]) => HAND_BONE_RE.test(n)).map(([, b]) => b);
+  p._golpe = { target, t0: performance.now(), centros: Math.hypot(target.x - p.x, target.z - p.z), minMao: Infinity, maoNoEmpurrao: null, dur: getAnimDuration(p, 'punch') };
+}
+function golpeAtualiza(p) {
+  const g = p._golpe;
+  if (!g || !p._hands || !p._hands.length) return;
+  const tx = g.target.x, tz = g.target.z;
+  let d = Infinity;
+  for (const h of p._hands) { const e = h.matrixWorld.elements; d = Math.min(d, Math.hypot(e[12] - tx, e[14] - tz)); }
+  if (g.maoNoEmpurrao === null && g.empurrou) g.maoNoEmpurrao = d;
+  if (d < g.minMao) { g.minMao = d; g.tMin = (performance.now() - g.t0) / 1000; }
+  if ((performance.now() - g.t0) / 1000 > g.dur + 0.05 || !p.alive) {
+    window.golpeLog.push({ quem: p._meshyId, alvo: g.target._meshyId, centros: +g.centros.toFixed(2), maoMinAlvo: +g.minMao.toFixed(2), noSeg: +(g.tMin || 0).toFixed(2), maoNoEmpurrao: g.maoNoEmpurrao == null ? null : +g.maoNoEmpurrao.toFixed(2), empurraoSeg: g.empurraoSeg ?? 0 });
+    if (window.golpeLog.length > 300) window.golpeLog.shift();
+    p._golpe = null;
+  }
+}
+window.golpeTabela = () => console.table(window.golpeLog);
+
+// Sorteio do personagem no elenco novo (FNV-1a de 32 bits): o hashCode abaixo perde precisão
+// em nomes longos e mandava quase todo mundo para o mesmo personagem.
+function hashSorteio(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
 function hashCode(str) {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
   return Math.abs(hash);
+}
+
+// Ordem de saída com a arena cheia: quem nunca interagiu (eliminado antes de vivo),
+// depois quem interagiu (eliminado antes de vivo). No empate, sai quem está parado há mais tempo.
+// Entrada passiva (só entrou na live) nunca tira ninguém.
+function escolherQuemSai(entradaPassiva) {
+  if (entradaPassiva) return null;
+  const nivel = p => (p.passivo && p.score === 0 ? (p.alive ? 2 : 1) : (p.alive ? 4 : 3));
+  let sai = null;
+  players.forEach(p => {
+    if (!sai || nivel(p) < nivel(sai) || (nivel(p) === nivel(sai) && p.lastActive < sai.lastActive)) sai = p;
+  });
+  return sai;
 }
 
 // Track pending async loads to prevent duplicates
@@ -1714,24 +1970,24 @@ const pendingPlayers = new Set();
 async function createPlayer(viewer) {
   if (players.has(viewer.uniqueId)) {
     const existing = players.get(viewer.uniqueId);
-    existing.lastActive = Date.now();
+    if (!viewer._passivo) existing.lastActive = Date.now();
     return existing;
   }
   if (pendingPlayers.has(viewer.uniqueId)) return null;
 
-  if (players.size >= MAX_PLAYERS) {
-    let worst = null;
-    players.forEach(p => {
-      if (!worst || (!p.alive && worst.alive) || (p.alive === worst.alive && p.score < worst.score)) {
-        worst = p;
-      }
-    });
-    if (worst) removePlayer(worst.uniqueId);
+  // Arena cheia: quem interagiu (like, comentário, presente...) tem prioridade sobre quem só entrou na live.
+  // Conta também quem ainda está carregando o modelo; sem isso, entradas em rajada passavam do limite.
+  if (players.size + pendingPlayers.size >= MAX_PLAYERS) {
+    const sai = players.size ? escolherQuemSai(!!viewer._passivo) : null;
+    if (!sai) return null;                 // quem só entrou na live não tira ninguém: fica de fora
+    removePlayer(sai.uniqueId);
   }
 
   const hash = hashCode(viewer.uniqueId);
   const color = CHAR_COLORS[hash % CHAR_COLORS.length];
-  const meshyIds = Object.keys(meshyTemplates);
+  // Soldier não tem golpes: só entra no sorteio se não houver outro lutador carregado
+  const _allMeshy = Object.keys(meshyTemplates);
+  const meshyIds = _allMeshy.filter(id => id !== 'Soldier').length ? _allMeshy.filter(id => id !== 'Soldier') : _allMeshy;
 
   let model, mixer = null;
   const animations = {};
@@ -1746,19 +2002,19 @@ async function createPlayer(viewer) {
     const forceChar = viewer._forceChar;
     const useGLB = true; // 100% GLB // 30% GLB, 70% fallback humanoid // 50% chance pakai GLB, 50% pakai fallback
     const meshyId = forceChar && meshyTemplates[forceChar] ? forceChar
-      : (useGLB && meshyIds.length > 0) ? meshyIds[hash % meshyIds.length] : null;
+      : (useGLB && meshyIds.length > 0) ? meshyIds[(ELENCO_NOVO ? hashSorteio(viewer.uniqueId) : hash) % meshyIds.length] : null;
 
     if (meshyId && meshyTemplates[meshyId]) {
     // Load fresh GLB per player — browser caches the file, each gets own skeleton + bindings
     pendingPlayers.add(viewer.uniqueId);
     try {
-      const gltf = await loader.loadAsync(meshyTemplates[meshyId].path);
+      const gltf = await carregarPersonagem(meshyTemplates[meshyId]);
       model = gltf.scene;
       model.scale.setScalar(CHAR_SCALE);
       isMeshy = true;
 
       model.traverse(child => {
-        if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }
+        if (child.isMesh) { child.castShadow = !child.material.transparent; child.receiveShadow = true; } // rosto 2D não projeta sombra
         if (child.isBone) {
           boneMap[child.name] = child;
           if (child.name === 'Hips') hipsBone = child;
@@ -1876,6 +2132,7 @@ async function createPlayer(viewer) {
   const z = Math.sin(angle) * dist;
 
   model.position.set(x, 0.25, z);
+  cartunizar(model);
   scene.add(model);
 
   const player = {
@@ -1895,7 +2152,7 @@ async function createPlayer(viewer) {
     punchTimer: 0, hitTimer: 0,
     animDurations: (meshyId && meshyTemplates[meshyId]) ? meshyTemplates[meshyId].animDurations : {},
     // Meta
-    color, score: 0, lastActive: Date.now(),
+    color, score: 0, lastActive: Date.now(), passivo: !!viewer._passivo,
     autoPunchTimer: Math.random() * AUTO_PUNCH_INTERVAL, // stagger so they don't all punch at once
   };
 
@@ -1904,8 +2161,9 @@ async function createPlayer(viewer) {
 
   players.set(viewer.uniqueId, player);
   updatePlayerCount();
-  addNotification(`<strong>${player.nickname}</strong> joined the arena!`);
+  addNotification(T.entrouArena(player.nickname));
   setupFocusButtons(); // Refresh focus panel
+  setTimeout(() => iniciarDestaque(player), 500); // entrou alguém: a câmera fecha nele e em quem está perto
   return player;
 }
 
@@ -2041,6 +2299,8 @@ function applyUALFrame(player, time) {
 function updateAnimations(dt) {
   players.forEach(p => {
     if (p.mixer) p.mixer.update(dt);
+    resolverSoco(p);
+    golpeAtualiza(p);
 
     if (p.isMeshy) {
       // Meshy: mixer handles everything natively
@@ -2073,8 +2333,203 @@ function updateAnimations(dt) {
 
 // ===== PHYSICS =====
 const WALK_SPEED = 1.8;       // Auto-walk speed toward opponents
-const ENGAGE_DIST = 1.8;      // Distance to stop and face opponent
-const PUNCH_RANGE = 2.2;      // Max range for like-to-punch
+// Distâncias de luta (metros, de centro a centro). O alcance do soco é medido de cada modelo ao carregar.
+const BODY_RADIUS = 0.22;     // raio do corpo (ombro até o centro), medido nos modelos: 0,20 a 0,23
+const CONTACT_DIST = 2 * BODY_RADIUS + 0.06; // corpos encostam (colisão)
+const PUNCH_MARGIN = 0.05;    // o punho entra um pouco no corpo do alvo
+const PUNCH_WINDUP_MAX = 0.35; // o pico do soco chega no máximo 0,35 s depois do clique/curtida
+// Para e encara o oponente a esta distância: alcance do braço + corpo do alvo
+function engageDist(p) { const r = (meshyTemplates[p._meshyId] || {}).punchReach || p._punchReach || 0.6; p._punchReach = r; return Math.min(1.4, Math.max(CONTACT_DIST, r + BODY_RADIUS - PUNCH_MARGIN)); }
+// Soco automático só sai se o alvo estiver perto disso; curtida aceita um pouco mais (o lutador dá um passo)
+function autoPunchRange(p) { return engageDist(p) + 0.25; }
+function likePunchRange(p) { return engageDist(p) + 0.6; }
+const ENGAGE_DIST = 1.2;      // (antigo, não usado) Distance to stop and face opponent
+const PUNCH_RANGE = 1.7;      // (antigo, não usado) Max range for like-to-punch
+
+// Mede, numa cópia carregada do modelo, até onde a mão vai para a frente no soco e em que momento.
+function medirSoco(gltf, mc) {
+  const res = { punchReach: 0.6, punchPeakSec: 0.3, punchClipSec: 1 };
+  try {
+    const clipName = Object.keys(mc.animMap || {}).find(k => mc.animMap[k] === 'punch');
+    const clip = clipName && gltf.animations.find(a => a.name === clipName);
+    if (!clip) return res;
+    const scene = gltf.scene;
+    const hands = [];
+    const maoRe = /^(mixamorig)?(Left|Right)Hand$|^hand_[lr]_\d+$/;
+    scene.traverse(o => { if (o.isBone && maoRe.test(o.name)) hands.push(o); });
+    if (!hands.length) return res;
+    const yaw = mc.yawOffset || 0, fx = -Math.sin(yaw), fz = Math.cos(yaw);
+    const mixer = new THREE.AnimationMixer(scene);
+    const act = mixer.clipAction(clip); act.play();
+    let best = 0, tBest = 0;
+    const N = 60;
+    for (let i = 0; i <= N; i++) {
+      const t = clip.duration * i / N;
+      mixer.setTime(t); scene.updateMatrixWorld(true);
+      for (const h of hands) { const e = h.matrixWorld.elements; const f = e[12] * fx + e[14] * fz; if (f > best) { best = f; tBest = t; } }
+    }
+    act.stop(); mixer.uncacheRoot(scene);
+    res.punchReach = best; res.punchPeakSec = tBest; res.punchClipSec = clip.duration;
+  } catch (e) { console.warn('medirSoco', mc.id, e.message); }
+  return res;
+}
+
+// Começa o soco: a animação pula a preparação longa e o empurrão fica agendado para o pico do soco
+function iniciarSoco(p, target, opts) {
+  const tpl = meshyTemplates[p._meshyId] || {};
+  // Com ritmo de like, os golpes alternam soco e chute (só no elenco novo, que tem chute próprio)
+  const f = fatorRitmo(p);
+  const chute = f > 1 && !!tpl.build && !!(p.animations && p.animations.kick) && (p._alternaGolpe = !p._alternaGolpe);
+  const nome = chute ? 'kick' : 'punch';
+  const peak = chute ? 0.3 : (tpl.punchPeakSec ?? 0.3);
+  const offset = Math.max(0, peak - PUNCH_WINDUP_MAX);
+  setPlayerAnim(p, nome, 1);
+  const act = p.animations && p.animations[nome];
+  if (act) act.time = offset;
+  p.punchTimer = Math.max(0.3, getAnimDuration(p, nome) - offset);
+  p._socoPendente = { target, quando: performance.now() + (peak - offset) * 1000, ...opts };
+  // Ritmo do like: o soco inteiro (animação, pico e espera) anda mais rápido
+  if (f > 1) {
+    if (p.onGround) { p.vy = 3.6; p.onGround = false; }   // pulinho a cada golpe acelerado
+    if (act) act.setEffectiveTimeScale(f);
+    p.punchTimer /= f;
+    p._socoPendente.quando = performance.now() + (peak - offset) * 1000 / f;
+  }
+  p._golpes = (p._golpes || 0) + 1;
+  golpeInicio(p, target);
+}
+
+// ===== LIKE = MAIS GOLPES (só no lutador de quem curtiu) =====
+// Cada like soma um nível de ritmo por alguns segundos: o lutador soca mais vezes, com a mesma força.
+const LIKE_RITMO = { porNivel: 0.5, maxNiveis: 4, dura: 6 };   // +50% por like, até 3x, por 6 s
+// Destaque: a câmera fecha numa dupla ou grupo, saem corações e o ritmo deles sobe de verdade.
+const DESTAQUE = { dura: 4.5, intervalo: 30, folga: 8, raio: 3.2, maxGrupo: 4 };
+const destaque = { t: 0, grupo: [], proximo: DESTAQUE.intervalo, ultimo: -1e9, total: 0 };
+const likeFx = []; // sprites vivos: { sp, vida, dur, vy, balanco, fase, x0 }
+
+function fatorRitmo(p) { return p.ritmoT > 0 ? 1 + LIKE_RITMO.porNivel * p.ritmoNiveis : 1; }
+
+function texturaLike(larg, alt, desenha) {
+  const c = document.createElement('canvas'); c.width = larg; c.height = alt;
+  desenha(c.getContext('2d'), larg, alt);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const texCoracao = texturaLike(128, 128, (g) => {
+  g.translate(64, 70); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, 38);
+  g.bezierCurveTo(-58, -4, -34, -52, 0, -22); g.bezierCurveTo(34, -52, 58, -4, 0, 38); g.closePath();
+  g.lineWidth = 10; g.strokeStyle = '#140a26'; g.stroke(); g.fillStyle = '#ff3b6b'; g.fill();
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(-18, -18, 8, 5, -0.6, 0, 7); g.fill();
+});
+const texRitmo = {}; // um letreiro por nível: "GOLPES x1,5" ... "GOLPES x3"
+function texturaRitmo(nivel) {
+  if (!texRitmo[nivel]) {
+    const txt = T.golpesPlaca(fmtNum(1 + LIKE_RITMO.porNivel * nivel));
+    texRitmo[nivel] = texturaLike(512, 128, (g, w, h) => {
+      g.font = '84px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#140a26'; g.strokeText(txt, w / 2, h / 2);
+      g.fillStyle = '#ffd23f'; g.fillText(txt, w / 2, h / 2);
+    });
+  }
+  return texRitmo[nivel];
+}
+function spriteLike(tex, x, y, z, sx, sy, dur, vy, balanco = 0) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.position.set(x, y, z); sp.scale.set(sx, sy, 1); sp.renderOrder = 998; scene.add(sp);
+  const fx = { sp, vida: 0, dur, vy, balanco, fase: Math.random() * 6.28, x0: x, sx, sy };
+  likeFx.push(fx); return fx;
+}
+// Corações que sobem do lutador, como os da tela de likes
+function coracoesDoLike(p, quantos = 5) {
+  for (let i = 0; i < quantos; i++) {
+    const tam = 0.34 + Math.random() * 0.22;
+    setTimeout(() => { if (p.alive && p.model) spriteLike(texCoracao,
+      p.x + (Math.random() - 0.5) * 0.7, p.y + 1.1 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 0.7,
+      tam, tam, 1.3 + Math.random() * 0.5, 1.3 + Math.random() * 0.7, 0.25); }, i * 90);
+  }
+}
+// Um like (real ou do destaque): sobe um nível de ritmo e mostra o efeito
+function darRitmo(p, comCoracoes = true) {
+  p.ritmoNiveis = p.ritmoT > 0 ? Math.min(LIKE_RITMO.maxNiveis, p.ritmoNiveis + 1) : 1;
+  p.ritmoT = LIKE_RITMO.dura;
+  p.autoPunchTimer = Math.min(p.autoPunchTimer, 0.15);   // o primeiro golpe extra sai na hora
+  const jaTem = p._letreiro && p._letreiro.vida < p._letreiro.dur;
+  if (jaTem) p._letreiro.vida = p._letreiro.dur;            // um letreiro por lutador: o novo troca o antigo
+  if (comCoracoes) coracoesDoLike(p, jaTem ? 2 : 5);
+  p._letreiro = spriteLike(texturaRitmo(p.ritmoNiveis), p.x, p.y + 1.9, p.z, 1.7, 0.425, 1.6, 0.4);
+  p._estica = Math.max(p._estica || 0, 0.6);
+}
+// Fecha a câmera numa dupla ou grupo e dá um like para cada um. "centro" é quem acabou de entrar (ou sorteado).
+function iniciarDestaque(centro) {
+  if (roundState !== 'ACTIVE' || destaque.t > 0) return false;
+  const agora = performance.now() / 1000;
+  if (agora - destaque.ultimo < DESTAQUE.folga) return false;
+  const vivos = [...players.values()].filter(p => p.alive && p.model);
+  if (vivos.length < 2) return false;
+  // O centro do destaque é quem acabou de entrar ou, senão, o próximo vivo do rodízio da câmera.
+  const a = (centro && centro.alive) ? centro : proximoRealNaCamera();
+  if (!a) return false;
+  a._naCamera = performance.now();
+  const perto = vivos.filter(o => o !== a).map(o => ({ o, d: Math.hypot(o.x - a.x, o.z - a.z) })).sort((m, n) => m.d - n.d);
+  const tamanho = 2 + Math.floor(Math.random() * (DESTAQUE.maxGrupo - 1));          // 2 a 4 lutadores
+  const grupo = [a, perto[0].o, ...perto.slice(1, tamanho - 1).filter(v => v.d < DESTAQUE.raio).map(v => v.o)];
+  destaque.grupo = grupo; destaque.t = DESTAQUE.dura; destaque.ultimo = agora; destaque.total++;
+  grupo.forEach((p, i) => setTimeout(() => { if (p.alive && roundState === 'ACTIVE') darRitmo(p, false); }, 900 + i * 400)); // sem corações: ninguém curtiu de verdade
+  return true;
+}
+const PLACA_DIST = 9, _placaPos = new THREE.Vector3();
+function atualizarLikes(dt) {
+  players.forEach(p => { if (p.ritmoT > 0) p.ritmoT -= dt; });
+  // Plaquinha de nome: de perto ela encolhe, para ocupar na tela o mesmo que ocupa a PLACA_DIST metros
+  players.forEach(p => {
+    if (!p.nameSprite || !p.model) return;
+    const d = camera.position.distanceTo(p.nameSprite.getWorldPosition(_placaPos));
+    const k = Math.min(1, Math.max(0.25, d / PLACA_DIST));
+    p.nameSprite.scale.set(2.2 * k, 0.55 * k, 1);
+  });
+  for (let i = likeFx.length - 1; i >= 0; i--) {
+    const f = likeFx[i]; f.vida += dt; const k = f.vida / f.dur;
+    if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); likeFx.splice(i, 1); continue; }
+    const entra = Math.min(1, k / 0.15);
+    f.sp.scale.set(f.sx * entra, f.sy * entra, 1);
+    f.sp.position.y += f.vy * dt;
+    if (f.balanco) f.sp.position.x = f.x0 + Math.sin(f.fase + f.vida * 5) * f.balanco;
+    f.sp.material.opacity = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
+  }
+  if (destaque.t > 0) { destaque.t -= dt; if (!destaque.grupo.some(p => p.alive)) destaque.t = 0; }
+  if (roundState === 'ACTIVE') {
+    destaque.proximo -= dt;
+    if (destaque.proximo <= 0 && iniciarDestaque()) destaque.proximo = DESTAQUE.intervalo;
+  }
+}
+window.likeEstado = () => ({ camAteReal: (() => { let m = null; players.forEach(p => { if (p.alive) { const d = Math.hypot(camera.position.x - p.x, camera.position.y - 1, camera.position.z - p.z); if (m === null || d < m) m = d; } }); return m === null ? null : +m.toFixed(1); })(), destaque: { t: +destaque.t.toFixed(1), proximo: +destaque.proximo.toFixed(1), total: destaque.total, grupo: destaque.grupo.map(p => p.nickname), centroId: destaque.grupo[0] ? destaque.grupo[0].uniqueId : null },
+  ritmo: [...players.values()].filter(p => p.ritmoT > 0).map(p => ({ nick: p.nickname, fator: fatorRitmo(p), resta: +p.ritmoT.toFixed(1) })), fx: likeFx.length,
+  golpes: [...players.values()].filter(p => p.alive).map(p => ({ id: p.uniqueId, golpes: p._golpes || 0, anim: p.currentAnim, y: +p.y.toFixed(2) })) });
+window.iniciarDestaque = iniciarDestaque;
+// No pico do soco: se o alvo ainda está ao alcance, empurra. Se fugiu, o soco erra.
+function resolverSoco(p) {
+  const s = p._socoPendente;
+  if (!s || performance.now() < s.quando) return;
+  p._socoPendente = null;
+  const t = s.target;
+  if (!p.alive || !t || !t.alive) return;
+  const dx = t.x - p.x, dz = t.z - p.z, dist = Math.hypot(dx, dz) || 0.01;
+  if (p._golpe) { p._golpe.empurrou = true; p._golpe.empurraoSeg = +((performance.now() - p._golpe.t0) / 1000).toFixed(2); p._golpe.centrosNoEmpurrao = dist; }
+  if (dist > engageDist(p) + 0.35) return; // fugiu: errou
+  const nx = dx / dist, nz = dz / dist;
+  t.vx += nx * s.force; t.vz += nz * s.force;
+  t.lastPushedBy = p.uniqueId;
+  if (s.forte && t.hitTimer <= 0) {
+    setPlayerAnim(t, 'hit', 1);
+    t.hitTimer = getAnimDuration(t, 'hit');
+    t.vy = 1.5; t.onGround = false;
+    SFX.hit();
+  }
+  if (t.shieldHits > 0) { t.shieldHits--; t.vx *= 0.3; t.vz *= 0.3; }
+  if (s.forte) spawnPushParticles(t.x, 1, t.z);
+  cartumImpacto(p, t, nx, nz, !!s.forte);
+  SFX.punch();
+}
 const DODGE_FORCE = 4.0;      // Dodge sidestep force
 const AUTO_PUNCH_INTERVAL = 1.8; // seconds between auto punches
 const AUTO_PUNCH_FORCE = 0.4;    // auto punch = 40% of manual punch
@@ -2133,7 +2588,7 @@ function updatePhysics(dt) {
 
       // Chase opponent: strongest when safely inside, weakens near edge
       const { target, dist } = findNearestAlive(p);
-      if (target && dist > ENGAGE_DIST) {
+      if (target && dist > engageDist(p)) {
         const dx = target.x - p.x, dz = target.z - p.z;
         const chaseFactor = Math.max(0.1, 1.0 - survivalUrgency * 0.8); // weaken chase near edge
         moveX += (dx / dist) * chaseFactor;
@@ -2165,20 +2620,16 @@ function updatePhysics(dt) {
     if (roundState === 'ACTIVE' && p.onGround && p.punchTimer <= 0 && p.hitTimer <= 0) {
       p.autoPunchTimer -= dt;
       if (p.autoPunchTimer <= 0) {
-        p.autoPunchTimer = AUTO_PUNCH_INTERVAL + Math.random() * 0.5; // slight randomness
+        p.autoPunchTimer = (AUTO_PUNCH_INTERVAL + Math.random() * 0.5) / fatorRitmo(p); // like = intervalo menor
         const { target, dist } = findNearestAlive(p);
-        if (target && dist < PUNCH_RANGE) {
+        if (target && dist < autoPunchRange(p)) {
           const dx = target.x - p.x, dz = target.z - p.z;
           const nx = dx / dist, nz = dz / dist;
-          const force = BASE_PUSH * p.pushPower * AUTO_PUNCH_FORCE;
-          target.vx += nx * force;
-          target.vz += nz * force;
-          target.lastPushedBy = p.uniqueId;
           p.aimAngle = Math.atan2(dx, dz);
-          // Light hit — no stagger bounce, just push
-          setPlayerAnim(p, 'punch', 1);
-          p.punchTimer = getAnimDuration(p, 'punch');
-          SFX.punch();
+          // Passo à frente só se ainda não está colado no alcance
+          if (dist > engageDist(p)) { p.vx += nx * 1.2; p.vz += nz * 1.2; }
+          // Soco leve: empurra no pico da animação, sem o tranco de "hit"
+          iniciarSoco(p, target, { force: BASE_PUSH * p.pushPower * AUTO_PUNCH_FORCE, forte: false });
         }
       }
     }
@@ -2223,7 +2674,7 @@ function updatePhysics(dt) {
     p.model.position.set(p.x, p.y, p.z);
 
     // Face aim direction (toward nearest opponent)
-    p.model.rotation.y = p.aimAngle;
+    p.model.rotation.y = p.aimAngle + (meshyTemplates[p._meshyId]?.yawOffset || 0);
 
 
     // Determine walk/run/idle anim based on velocity
@@ -2243,9 +2694,9 @@ function updatePhysics(dt) {
         const a = arr[i], b = arr[j];
         const dx = b.x - a.x, dz = b.z - a.z;
         const dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 1.2 && dist > 0.01) {
+        if (dist < CONTACT_DIST && dist > 0.01) {
           const nx = dx / dist, nz = dz / dist;
-          const overlap = (1.2 - dist) * 0.5;
+          const overlap = (CONTACT_DIST - dist) * 0.5;
           // Push apart
           a.x -= nx * overlap; a.z -= nz * overlap;
           b.x += nx * overlap; b.z += nz * overlap;
@@ -2288,13 +2739,13 @@ function eliminatePlayer(player) {
       killer.kills++;
       killer.roundKills++;
       killer.score += 25;
-      addNotification(`<strong>${killer.nickname}</strong> pushed <strong>${player.nickname}</strong> out!`, 'out');
+      addNotification(T.empurrouFora(killer.nickname, player.nickname), 'out');
     } else {
-      addNotification(`<strong>${player.nickname}</strong> terjatuh!`, 'out');
+      addNotification(T.caiu(player.nickname), 'out');
     announcer.announceElimination(player.nickname);
     }
   } else {
-    addNotification(`<strong>${player.nickname}</strong> terjatuh!`, 'out');
+    addNotification(T.caiu(player.nickname), 'out');
     announcer.announceElimination(player.nickname);
   }
 
@@ -2328,15 +2779,7 @@ async function handleLike(data) {
   const count = Math.min(data.likeCount || 1, 1);
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on first like — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} digantikan oleh ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on first like
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -2346,52 +2789,9 @@ async function handleLike(data) {
   p.lastActive = Date.now();
   p.score += count;
   
-  // Heart burst effect untuk like
-  spawnHeartBurst(p.x, 0, p.z);
-
-  // Find nearest opponent and PUNCH them
-  const { target, dist } = findNearestAlive(p);
-  if (target && dist < PUNCH_RANGE) {
-    // In range — punch the opponent!
-    const dx = target.x - p.x, dz = target.z - p.z;
-    const nx = dx / dist, nz = dz / dist;
-    const force = BASE_PUSH * p.pushPower * (p.speedBoost > 0 ? 1.5 : 1) * count;
-
-    // Knockback on target
-    target.vx += nx * force;
-    target.vz += nz * force;
-    target.lastPushedBy = p.uniqueId;
-
-    // Hit animation on target + small stagger bounce
-    if (target.hitTimer <= 0) {
-      setPlayerAnim(target, 'hit', 1);
-      target.hitTimer = getAnimDuration(target, 'hit');
-      SFX.hit();
-      // Stagger bounce — makes hit visually clear
-      target.vy = 1.5;
-      target.onGround = false;
-    }
-    if (target.shieldHits > 0) { target.shieldHits--; target.vx *= 0.3; target.vz *= 0.3; }
-
-    // Face the opponent
-    p.aimAngle = Math.atan2(dx, dz);
-
-    spawnPushParticles(target.x, 1, target.z);
-    SFX.punch();
-    addNotification(`<strong>${p.nickname}</strong> menabrak <strong>${target.nickname}</strong>!`);
-  } else {
-    // No one in range — lunge forward
-    const force = BASE_PUSH * 0.5 * count;
-    p.vx += Math.sin(p.aimAngle) * force;
-    p.vz += Math.cos(p.aimAngle) * force;
-    spawnPushParticles(p.x + Math.sin(p.aimAngle) * 0.8, 1, p.z + Math.cos(p.aimAngle) * 0.8);
-  }
-
-  // Punch animation on attacker
-  if (p.punchTimer <= 0) {
-    setPlayerAnim(p, 'punch', 1);
-    p.punchTimer = getAnimDuration(p, 'punch');
-  }
+  // O like só mexe no lutador de quem curtiu: ele passa a dar mais golpes por alguns segundos.
+  darRitmo(p);
+  addNotification(T.golpes('❤️', p.nickname, fmtNum(fatorRitmo(p))));
 }
 
 async function handleChat(data) {
@@ -2411,10 +2811,9 @@ async function handleChat(data) {
     }
     p = await createPlayer(data);
     if (p) {
-      const charLabel = p._meshyId ? ` as ${p._meshyId}` : '';
       SFX.join();
-      addNotification(`<strong>${p.nickname}</strong> joined${charLabel}! 🎮`, 'power');
-      queueVoiceEvent('battle_ring_join', { nickname: p.nickname, character: p._meshyId || null }, 1);
+      addNotification(T.entrouComo(p.nickname, p._meshyId ? nomeDoPersonagem(p._meshyId) : ''), 'power');
+      queueVoiceEvent('battle_ring_join', { nickname: p.nickname, character: p._meshyId ? nomeDoPersonagem(p._meshyId) : null }, 1);
     }
     if (!p) return;
   }
@@ -2430,29 +2829,25 @@ async function handleChat(data) {
 
   if (!p.alive || roundState !== 'ACTIVE') return;
 
-  // DODGE — sidestep perpendicular to aim direction
-  let dodgeAngle;
-  if (msg.includes('left') || msg.includes('kiri')) {
-    dodgeAngle = p.aimAngle - Math.PI / 2; // dodge left
-  } else if (msg.includes('right') || msg.includes('kanan')) {
-    dodgeAngle = p.aimAngle + Math.PI / 2; // dodge right
-  } else if (msg.includes('back') || msg.includes('belakang') || msg.includes('lari')) {
-    dodgeAngle = p.aimAngle + Math.PI; // dodge backward (retreat)
-  } else {
-    // Random sidestep left or right
-    dodgeAngle = p.aimAngle + (Math.random() < 0.5 ? -Math.PI / 2 : Math.PI / 2);
+  // Comentar "fast" (ou "schnell", em alemão), como curtir, aumenta o ataque (mais golpes)
+  if (/(^|[^\p{L}])(fast|schnell)(?![\p{L}])/u.test(msg)) {
+    darRitmo(p);
+    addNotification(T.golpes('⚡', p.nickname, fmtNum(fatorRitmo(p))));
+    return;
   }
-
-  p.vx += Math.sin(dodgeAngle) * DODGE_FORCE;
-  p.vz += Math.cos(dodgeAngle) * DODGE_FORCE;
-
-  // Dodge animation (priority 1 — can be overridden by gifts)
-  if (p.punchTimer <= 0 && p.hitTimer <= 0) {
-    setPlayerAnim(p, 'dodge', 1);
-    p.punchTimer = getAnimDuration(p, 'dodge');
+  // EMPURRÃO — qualquer outro comentário faz o lutador dar um empurrão forte no oponente mais próximo
+  const { target, dist } = findNearestAlive(p);
+  if (target && dist < likePunchRange(p)) {
+    const dx = target.x - p.x, dz = target.z - p.z;
+    const nx = dx / dist, nz = dz / dist;
+    const force = BASE_PUSH * p.pushPower * (p.speedBoost > 0 ? 1.5 : 1);
+    p.aimAngle = Math.atan2(dx, dz);
+    // Dá um passo até o alcance do braço
+    if (dist > engageDist(p)) { const passo = Math.min(3.0, (dist - engageDist(p)) * 6); p.vx += nx * passo; p.vz += nz * passo; }
+    if (p.punchTimer <= 0) iniciarSoco(p, target, { force, forte: true });
+    else p._socoPendente = { target, quando: performance.now() + 150, force, forte: true };
+    addNotification(T.empurrou(p.nickname, target.nickname));
   }
-  SFX.dodge();
-  addNotification(`<strong>${p.nickname}</strong> menghindar!`);
 }
 
 // ===== GIFT MAPPING =====
@@ -2506,15 +2901,7 @@ async function handleGift(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on gift — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} digantikan oleh ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on gift
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -2556,13 +2943,13 @@ async function handleGift(data) {
     }, 800); // Delay untuk efek dramatis
     
     SFX.giftVIP();
-    addNotification(`☄️ <strong>${p.nickname}</strong> memanggil METEOR!`, 'gift');
+    addNotification(T.meteoroAviso(p.nickname), 'gift');
     // Spin animation on gifter + bright purple aura
     if (p.alive) { setPlayerAnim(p, 'spin', 5); p.punchTimer = getAnimDuration(p, 'spin'); }
     highlightGifter(p, 0xff00ff, 4.0);
     showPowerFlash();
-    showGiftBanner(p.nickname, '☄️ METEOR SPIN', '#ff00ff', diamonds);
-    announcer.announceGift(p.nickname, 'METEOR SPIN', 'vip');
+    showGiftBanner(p.nickname, '☄️ ' + T.efeitos.vip, '#ff00ff', diamonds, 'vip');
+    announcer.announceGift(p.nickname, T.efeitos.vip, 'vip');
 
   } else if (diamonds >= 100) {
     // BIG: SHOCKWAVE SLAM — Tornado + Lightning + AoE knockback
@@ -2604,10 +2991,10 @@ async function handleGift(data) {
       shakeCamera(1.5);
     }, 500);
     
-    addNotification(`🌪️ <strong>${p.nickname}</strong> memanggil TORNADO!`, 'gift');
+    addNotification(T.tornadoAviso(p.nickname), 'gift');
     showPowerFlash();
-    showGiftBanner(p.nickname, '🌪️ SHOCKWAVE SLAM', '#ff4400', diamonds);
-    announcer.announceGift(p.nickname, 'SHOCKWAVE SLAM', 'big');
+    showGiftBanner(p.nickname, '🌪️ ' + T.efeitos.big, '#ff4400', diamonds, 'big');
+    announcer.announceGift(p.nickname, T.efeitos.big, 'big');
 
   } else if (diamonds >= 11) {
     // MEDIUM: GROUND SLAM — Energy Ball + Shockwave
@@ -2644,12 +3031,12 @@ async function handleGift(data) {
         }
       });
       SFX.giftMedium();
-      addNotification(`⚡ <strong>${p.nickname}</strong> menyerang <strong>${nearest.nickname}</strong>!`, 'gift');
+      addNotification(T.atacou(p.nickname, nearest.nickname), 'gift');
     } else {
-      addNotification(`⚡ <strong>${p.nickname}</strong> menggunakan GROUND SLAM!`, 'gift');
+      addNotification(T.slamAviso(p.nickname), 'gift');
     }
-    showGiftBanner(p.nickname, '⚡ GROUND SLAM', '#ffaa00', diamonds);
-    announcer.announceGift(p.nickname, 'GROUND SLAM', 'medium');
+    showGiftBanner(p.nickname, '⚡ ' + T.efeitos.medium, '#ffaa00', diamonds, 'medium');
+    announcer.announceGift(p.nickname, T.efeitos.medium, 'medium');
 
   } else {
     // SMALL (1-10): POWER UP — Heart Burst + Energy Boost
@@ -2664,25 +3051,17 @@ async function handleGift(data) {
     if (p.alive) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
     highlightGifter(p, 0x44ff44, 2.0);
     SFX.giftSmall();
-    addNotification(`❤️ <strong>${p.nickname}</strong> dapat POWER UP!`, 'power');
-    announcer.announceGift(p.nickname, 'POWER UP', 'small');
+    addNotification(T.forcaExtra(p.nickname), 'power');
+    announcer.announceGift(p.nickname, T.efeitos.small, 'small');
   }
 }
 
 async function handleFollow(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
-  if (!p) { // Auto-join on follow as a reward — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} digantikan oleh ${data.nickname}!`, '');
-      }
-    }
+  if (!p) { // Auto-join on follow as a reward
     p = await createPlayer(data);
-    if (p) addNotification(`<strong>${p.nickname}</strong> followed & joined! 👊`, 'power');
+    if (p) addNotification(T.seguiuEntrou(p.nickname), 'power');
     if (!p) return;
   }
   p.score += 10;
@@ -2694,23 +3073,15 @@ async function handleFollow(data) {
   
   // Tantrum flex animation
   if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'tantrum', 2); p.punchTimer = getAnimDuration(p, 'tantrum', 4.0); }
-  addNotification(`⭐ <strong>${p.nickname}</strong> followed! +30% POWER!`, 'power');
-  announcer.announce(`${p.nickname} follow! Kekuatan naik!`);
+  addNotification(T.seguiu(p.nickname), 'power');
+  announcer.announce(T.anuncioSeguiu(p.nickname));
 }
 
 async function handleShare(data) {
   if (typeof banter !== 'undefined') banter.notifyInteraction();
   let p = players.get(data.uniqueId);
   if (!p) {
-    // Auto-join on share — ganti bot jika ada
-    if (botsEnabled) {
-      const bots = Array.from(players.values()).filter(p => p.uniqueId.startsWith('bot_'));
-      if (bots.length > 0) {
-        const botToRemove = bots[0];
-        removePlayer(botToRemove.uniqueId);
-        addNotification(`🤖 ${botToRemove.nickname.replace('🤖 ', '')} digantikan oleh ${data.nickname}!`, '');
-      }
-    }
+    // Auto-join on share
     p = await createPlayer(data);
     if (!p) return;
     SFX.join();
@@ -2724,7 +3095,7 @@ async function handleShare(data) {
   
   // Block/shield animation
   if (p.alive && p.punchTimer <= 0) { setPlayerAnim(p, 'block', 2); p.punchTimer = getAnimDuration(p, 'block'); }
-  addNotification(`🛡️ <strong>${p.nickname}</strong> shared! Speed + Perisai!`, 'power');
+  addNotification(T.compartilhou(p.nickname), 'power');
 }
 
 function getLeader() {
@@ -2817,12 +3188,18 @@ function showBanterBubble(player, text) {
 // ===== NOTIFICATIONS =====
 function addNotification(html, type = '') {
   const container = document.getElementById('notifications');
+  // Um aviso por nick: o evento novo de quem já está na tela troca o aviso antigo, em vez de empilhar.
+  // Avisos sem nick não se repetem com o mesmo texto.
+  const m = html.match(/<strong>(.*?)<\/strong>/);
+  const chave = m ? 'nick:' + m[1] : 'txt:' + html;
+  for (const antigo of [...container.children]) if (antigo.dataset.chave === chave) { clearTimeout(antigo._some); antigo.remove(); }
   const el = document.createElement('div');
   el.className = `notif ${type}`;
+  el.dataset.chave = chave;
   el.innerHTML = html;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
-  while (container.children.length > 6) container.removeChild(container.firstChild);
+  el._some = setTimeout(() => el.remove(), 4000);
+  while (container.children.length > 3) container.removeChild(container.firstChild); // 3 avisos: mais que isso cobre a luta
 }
 
 // ===== POWER FLASH =====
@@ -2833,23 +3210,23 @@ function showPowerFlash() {
 }
 
 // Big gift announcement — fullscreen overlay for VIP/Big gifts
-function showGiftBanner(nickname, tierName, tierColor, diamonds) {
+function showGiftBanner(nickname, tierName, tierColor, diamonds, tier) {
   let banner = document.getElementById('giftBanner');
   if (!banner) {
     banner = document.createElement('div');
     banner.id = 'giftBanner';
     banner.style.cssText = `
       position:absolute; top:0; left:0; width:100%; height:100%;
-      display:flex; flex-direction:column; align-items:center; justify-content:center;
-      pointer-events:none; z-index:200; opacity:0; transition:opacity 0.5s;
+      display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:29vh;
+      pointer-events:none; z-index:110; opacity:0; transition:opacity 0.5s;
     `;
     banner.innerHTML = `
       <div id="giftOverlay" style="position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.4) 100%);"></div>
       <div id="giftParticles" style="position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;"></div>
       <div style="position:relative;z-index:1;text-align:center;">
-        <div id="giftEmoji" style="font-size:80px;margin-bottom:12px;animation:giftPulse 0.5s ease-in-out;"></div>
-        <div id="giftTier" style="font-size:22px;font-weight:900;letter-spacing:6px;text-transform:uppercase;margin-bottom:10px;text-shadow:0 0 20px ${tierColor};"></div>
-        <div id="giftUser" style="font-size:42px;font-weight:900;text-shadow:0 0 30px rgba(0,0,0,0.9);margin-bottom:10px;"></div>
+        <div id="giftEmoji" style="font-size:clamp(26px,4vh,80px);margin-bottom:4px;animation:giftPulse 0.5s ease-in-out;"></div>
+        <div id="giftTier" style="font-size:clamp(14px,2vh,40px);font-weight:900;letter-spacing:4px;text-transform:uppercase;margin-bottom:4px;text-shadow:0 0 20px ${tierColor};"></div>
+        <div id="giftUser" style="font-size:clamp(22px,3.6vh,72px);font-weight:900;text-shadow:0 0 30px rgba(0,0,0,0.9);margin-bottom:10px;"></div>
         <div id="giftDiamonds" style="font-size:24px;opacity:0.9;text-shadow:0 0 10px rgba(0,0,0,0.8);"></div>
       </div>
       <style>
@@ -2874,9 +3251,10 @@ function showGiftBanner(nickname, tierName, tierColor, diamonds) {
     'medium': '⚡',
     'small': '❤️'
   };
-  const tierKey = tierName.toLowerCase().includes('meteor') ? 'vip' : 
+  // O tipo vem de quem chama (o nome do efeito muda com o idioma); sem ele, adivinha pelo nome como antes
+  const tierKey = tier || (tierName.toLowerCase().includes('meteor') ? 'vip' :
                   tierName.toLowerCase().includes('tornado') ? 'big' :
-                  tierName.toLowerCase().includes('ground') ? 'medium' : 'small';
+                  tierName.toLowerCase().includes('ground') ? 'medium' : 'small');
   
   document.getElementById('giftEmoji').textContent = emojiMap[tierKey] || '🎁';
   document.getElementById('giftTier').textContent = tierName;
@@ -2944,26 +3322,18 @@ function highlightGifter(player, color, duration) {
 // ===== MEMORY MANAGEMENT: Dispose helper =====
 function disposeObject(obj) {
   if (!obj) return;
-  // If it's a Group or has children, traverse all
-  if (obj.traverse) {
-    obj.traverse(child => {
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-        } else {
-          if (child.material.map) child.material.map.dispose();
-          child.material.dispose();
-        }
-      }
-    });
-  }
-  // Direct dispose for non-traversable objects
-  if (obj.geometry) obj.geometry.dispose();
-  if (obj.material) {
-    if (obj.material.map) obj.material.map.dispose();
-    obj.material.dispose();
-  }
+  // Libera geometria, material e todas as texturas do material (não só .map).
+  // O que está marcado como compartilhado (GLB em cache, rosto do elenco cartum) fica: outros lutadores usam.
+  const liberar = o => {
+    if (o.geometry && !o.geometry.userData.compartilhado) o.geometry.dispose();
+    if (!o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (!m) continue;
+      for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.userData.compartilhado) t.dispose(); }
+      m.dispose();
+    }
+  };
+  if (obj.traverse) obj.traverse(liberar); else liberar(obj);
 }
 
 const particles = [];
@@ -3419,7 +3789,10 @@ function updateParticles(dt) {
         child.rotation.z += dt * (idx + 1) * 0.5;
         child.position.y = idx * 0.5 + Math.sin(Date.now() * 0.003 + idx) * 0.2;
       });
-      p.mesh.material.opacity = Math.max(0, p.life / 3.0);
+      // o tornado é um grupo (sem material próprio): o esmaecer vai nas peças.
+      // Antes esta linha lançava erro a cada quadro e a tela congelava enquanto o tornado durava.
+      const op = Math.max(0, Math.min(1, p.life / 3.0));
+      p.mesh.traverse(c => { if (c.material && c.material.transparent) c.material.opacity = Math.min(c.material.opacity, op); });
     }
     // Energy Ball
     else if (p.isEnergyBall) {
@@ -3461,7 +3834,7 @@ function updateParticles(dt) {
 function updateLeaderboard() {
   const sorted = Array.from(players.values())
     .sort((a, b) => b.wins - a.wins || b.kills - a.kills || b.score - a.score)
-    .slice(0, 8);
+    .slice(0, 5); // 5 linhas legíveis no celular; com 8 o painel descia até os lutadores
 
   const container = document.getElementById('lbRows');
   container.innerHTML = sorted.map((p, i) => {
@@ -3470,7 +3843,7 @@ function updateLeaderboard() {
     return `<div class="lb-row"${status}>
       <span class="lb-rank">${rank}</span>
       <span class="lb-name">${p.nickname}</span>
-      <span class="lb-score">${p.wins}W</span>
+      <span class="lb-score">${T.placarVitorias(p.wins)}</span>
       <span class="lb-kills">${p.kills}⭐</span>
     </div>`;
   }).join('');
@@ -3491,10 +3864,24 @@ const CAMERA_MODES = [
 let cameraModeIndex = 0;
 let cameraAngleSpeed = 0.15; // Kecepatan rotasi kamera
 
+// A câmera reveza entre os lutadores (todos são pessoas da live): escolhe sempre o vivo que está há mais tempo sem aparecer.
+function proximoRealNaCamera() {
+  let vez = null;
+  players.forEach(p => { if (p.alive && p.model && (!vez || (p._naCamera || 0) < (vez._naCamera || 0))) vez = p; });
+  if (vez) vez._naCamera = performance.now();
+  return vez;
+}
 function findClosestFight() {
   // Find the two closest alive players — that's where the action is
   const alive = cachedAlivePlayers;
   if (alive.length < 2) return { x: 0, z: 0 };
+  // Havendo lutadores reais, a câmera reveza entre eles: mostra o da vez e o oponente mais perto dele.
+  const real = proximoRealNaCamera();
+  if (real) {
+    let perto = null, dMin = Infinity;
+    for (const o of alive) { if (o === real) continue; const d = Math.hypot(o.x - real.x, o.z - real.z); if (d < dMin) { dMin = d; perto = o; } }
+    if (perto) return { x: (real.x + perto.x) / 2, z: (real.z + perto.z) / 2 };
+  }
   let minDist = Infinity, bestA = null, bestB = null;
   for (let i = 0; i < alive.length; i++) {
     for (let j = i + 1; j < alive.length; j++) {
@@ -3547,6 +3934,21 @@ function updateCamera(dt) {
     }
   }
 
+  // Destaque dos likes: fecha na dupla ou grupo por alguns segundos
+  if (destaque.t > 0 && autoCamEnabled && roundState === 'ACTIVE') {
+    const g = destaque.grupo.filter(p => p.alive);
+    if (g.length) {
+      let cx = 0, cz = 0, raio = 0;
+      for (const p of g) { cx += p.x; cz += p.z; } cx /= g.length; cz /= g.length;
+      for (const p of g) raio = Math.max(raio, Math.hypot(p.x - cx, p.z - cz));
+      cameraOrbitAngle += dt * 0.25;
+      const d = 5.4 + raio * 1.6;
+      camera.position.lerp(new THREE.Vector3(cx + Math.sin(cameraOrbitAngle) * d, 2.7 + raio * 0.4, cz + Math.cos(cameraOrbitAngle) * d), dt * 2.5);
+      orbitControls.target.lerp(new THREE.Vector3(cx, 1.7, cz), dt * 3);
+      return;
+    }
+  }
+
   // AFK Auto Camera — dengan variasi mode
   if (autoCamEnabled && !focusCamEnabled) {
     // Rotasi kamera selalu bergerak
@@ -3559,7 +3961,7 @@ function updateCamera(dt) {
       cameraModeTimer = 8 + Math.random() * 7;
       cameraModeIndex = Math.floor(Math.random() * CAMERA_MODES.length); // Random mode
       cameraMode = CAMERA_MODES[cameraModeIndex];
-      addNotification(`📷 ${cameraMode}`, '');
+      addNotification(`📷 ${T.cameraModos[cameraMode] || cameraMode}`, '');
     }
 
     if (roundState === 'ACTIVE') {
@@ -3609,7 +4011,7 @@ function updateCamera(dt) {
           if (alive.length > 0) {
             // Pilih target tetap, jangan random tiap frame
             if (!window._followTarget || !window._followTarget.alive || Math.random() < 0.005) {
-              window._followTarget = alive[Math.floor(Math.random() * alive.length)];
+              window._followTarget = proximoRealNaCamera() || alive[Math.floor(Math.random() * alive.length)];
             }
             const target = window._followTarget;
             camDist = Math.max(7, arenaRadius * 0.8);  // Lebih jauh (dari 5 → 7+)
@@ -3699,7 +4101,6 @@ function updateCamera(dt) {
           targetZ = Math.cos(cameraOrbitAngle) * camDist;
           lookTarget = new THREE.Vector3(0, 0.5, 0);
       }
-      
       camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), dt * 1.5);
       orbitControls.target.lerp(lookTarget, dt * 1.5);
     } else {
@@ -3716,11 +4117,19 @@ function updateCamera(dt) {
 }
 
 function shakeCamera(duration = 0.3) {
+  if (ESTILO_CARTUM) { cartumCameraSoco(0.5 + duration); return; } // presentes e meteoros usam a câmera de impacto
   cameraShakeTimer = duration;
 }
 
-// ===== AUTO-PLAY / BOT SYSTEM =====
+// ===== AUTO-PLAY =====
 let autoPlay = false;
+function updateAutoPlayBtn() {
+  const b = document.getElementById('autoPlayBtn');
+  if (!b) return;
+  b.textContent = autoPlay ? 'Auto (A): ON' : 'Auto (A): OFF';
+  b.style.background = autoPlay ? '#44dd77' : '#222';
+  b.style.color = autoPlay ? '#000' : '#ccc';
+}
 let autoTimer = 0;
 
 function updateAutoPlay(dt) {
@@ -3756,8 +4165,8 @@ document.addEventListener('keydown', (e) => {
     case 'D':
       (async () => {
         for (let i = 0; i < 10; i++) {
-          const id = 'bot_' + Math.floor(Math.random() * 10000);
-          await createPlayer({ uniqueId: id, nickname: 'Bot_' + id.slice(-4) });
+          const id = 'test_' + Math.floor(Math.random() * 10000); // lutador de teste (só por tecla do operador)
+          await createPlayer({ uniqueId: id, nickname: 'Tester_' + id.slice(-4) });
         }
       })();
       break;
@@ -3801,19 +4210,20 @@ document.addEventListener('keydown', (e) => {
         if (players.size >= MIN_PLAYERS_TO_START) {
           setRoundState('COUNTDOWN');
         } else {
-          addNotification(`Need at least ${MIN_PLAYERS_TO_START} players! (${players.size}/${MIN_PLAYERS_TO_START})`);
+          addNotification(`Needs at least ${MIN_PLAYERS_TO_START} players! (${players.size}/${MIN_PLAYERS_TO_START})`);
         }
       }
       break;
     case 'A':
       autoPlay = !autoPlay;
-      addNotification(autoPlay ? 'Auto-play ON' : 'Auto-play OFF');
+      addNotification(autoPlay ? 'Auto play on' : 'Auto play off');
+      updateAutoPlayBtn();
       break;
     case 'C': {
       // Simulate chat — if players exist, send chat bubble; otherwise join
       const existing = Array.from(players.values());
       if (existing.length > 0) {
-        const msgs = ['Haha!', 'Let\'s go!', 'Push him!', 'GG', 'Lari!', 'Kanan!', 'Left!', 'Terbaik!'];
+        const msgs = ['Haha!', 'Let\'s go!', 'Push him!', 'GG', 'Run!', 'Right!', 'Left!', 'The best!'];
         const t = existing[Math.floor(Math.random() * existing.length)];
         handleChat({ uniqueId: t.uniqueId, nickname: t.nickname, comment: msgs[Math.floor(Math.random() * msgs.length)] });
       } else {
@@ -3825,7 +4235,7 @@ document.addEventListener('keydown', (e) => {
     case 'S':
       arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
       updateArenaVisuals();
-      addNotification(`Arena shrunk to ${arenaRadius.toFixed(1)}`);
+      addNotification(`Arena shrank to ${arenaRadius.toFixed(1)}`);
       break;
     case 'V':
       window._debugAction('autocam');
@@ -3854,6 +4264,33 @@ document.addEventListener('keydown', (e) => {
 // ===== SOCKET.IO =====
 const params = new URLSearchParams(window.location.search);
 const ROOM = params.get('room') || '';
+
+// Modo ponte (?ponte=canhao): roda dentro do Canhão de Avatar, que repassa os eventos por postMessage.
+const PONTE = params.get('ponte') === 'canhao';
+const avisarCanhao = (msg) => {
+  if (PONTE && window.parent !== window) window.parent.postMessage({ origem: 'battle-ring', ...msg }, '*');
+};
+
+// Entrada na live (socket ou ponte).
+async function viewerJoin(data) {
+  // AUTO JOIN por padrão: quem entra na live já vira lutador.
+  // É entrada passiva: com a arena cheia não entra (nunca tira ninguém).
+  if (data && data.uniqueId && !players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
+    const p = await createPlayer({ ...data, _passivo: true });
+    if (p) SFX.join();
+  }
+  handleViewerJoin(data);
+}
+
+// Ponte: aceita só mensagens do parent com origem 'canhao' e usa os mesmos handlers do socket.
+function ligarPonte() {
+  const acoes = { 'viewer-join': viewerJoin, chat: handleChat, like: handleLike, gift: handleGift, follow: handleFollow, share: handleShare };
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data || e.data.origem !== 'canhao') return;
+    const acao = acoes[e.data.evento];
+    if (acao && e.data.dados) acao(e.data.dados);
+  });
+}
 
 let socket = null;
 function connectSocket() {
@@ -3889,12 +4326,7 @@ function connectSocket() {
       if (data.displayType?.includes('share')) handleShare(data);
     });
 
-    socket.on('viewer-join', async (data) => {
-      // Viewer masuk live — tapi JANGAN auto-join sebagai pemain
-      // Viewer hanya jadi pemain saat interaksi (like, gift, comment, dll)
-      // Track untuk voice greeting saja
-      handleViewerJoin(data);
-    });
+    socket.on('viewer-join', viewerJoin);
 
     socket.on('room-stats', (data) => {
       // Could display viewer count
@@ -3903,9 +4335,9 @@ function connectSocket() {
     socket.on('connection-status', (data) => {
       console.log('Connection status:', data);
       if (data.connected) {
-        addNotification(`Live terhubung! Room: ${data.roomId}`, 'power');
+        addNotification(T.conectadoLive(data.roomId), 'power');
       } else if (data.error) {
-        addNotification(`Koneksi: ${data.error}`, '');
+        addNotification(T.conexao(data.error), '');
       }
     });
 
@@ -3913,16 +4345,16 @@ function connectSocket() {
     socket.on('viewer-list', async (viewers) => {
       if (!viewers || viewers.length === 0) return;
       console.log(`Viewer list received: ${viewers.length} viewers`);
-      addNotification(`${viewers.length} penonton terdeteksi!`, 'power');
+      addNotification(T.espectadoresEncontrados(viewers.length), 'power');
       
       // Auto-join up to 5 viewers as players (if no players yet)
       const existingPlayers = players.size;
       const toJoin = viewers.slice(0, Math.max(3, 5 - existingPlayers));
       for (const viewer of toJoin) {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-          const p = await createPlayer(viewer);
+          const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
-            addNotification(`${viewer.nickname} masuk arena!`, '');
+            addNotification(T.entrouArenaSimples(viewer.nickname), '');
           }
         }
       }
@@ -3935,9 +4367,9 @@ function connectSocket() {
       
       for (const viewer of viewers) {
         if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-          const p = await createPlayer(viewer);
+          const p = await createPlayer({ ...viewer, _passivo: true });
           if (p) {
-            addNotification(`${viewer.nickname} masuk arena!`, '');
+            addNotification(T.entrouArenaSimples(viewer.nickname), '');
           }
         }
       }
@@ -3964,10 +4396,11 @@ function animate() {
   players.forEach(p => { if (p.alive) cachedAlivePlayers.push(p); });
 
   updateRoundState(dt);
-  updateBots(dt);
   updatePhysics(dt);
   updateAnimations(dt);
   updateParticles(dt);
+  atualizarCartumFx(dt);
+  atualizarLikes(dt);
   updateCamera(dt);
   updateAutoPlay(dt);
   updateInviteTimer(dt);
@@ -4002,56 +4435,55 @@ function animate() {
     leaderboardTimer = 1;
   }
 
-  // Inactive player cleanup — remove players with no activity for 60s
-  // Only during WAITING or INTERMISSION (don't remove mid-round)
-  inactiveCheckTimer -= dt;
-  if (inactiveCheckTimer <= 0) {
-    inactiveCheckTimer = 10; // check every 10 seconds
-    if (roundState === 'WAITING' || roundState === 'INTERMISSION') {
-      const now = Date.now();
-      const INACTIVE_MS = 60000; // 60 seconds
-      const toRemove = [];
-      players.forEach(p => {
-        if (now - p.lastActive > INACTIVE_MS) toRemove.push(p);
-      });
-      toRemove.forEach(p => {
-        addNotification(`<strong>${p.nickname}</strong> removed (inactive)`, '');
-        removePlayer(p.uniqueId);
-      });
-    }
-  }
+  // Sem expulsão por tempo parado: quem entrou na live continua lutando rodada após rodada.
+  // (Antes, 60 s sem interagir tirava o lutador no intervalo, e como a rodada dura 90 s, quem só assistia
+  // sumia depois da primeira luta.) Quem está parado só perde a vaga com a arena cheia:
+  // ver escolherQuemSai().
 
-  renderer.render(scene, camera);
+  if (outlineFx) { desligarContornoDoResto(); cartumCameraAntes(); outlineFx.render(scene, camera); cartumCameraDepois(); }
+  else renderer.render(scene, camera);
 }
 
 // ===== TTS ANNOUNCER - Gaya Pembaca Acara Tinju =====
+// Vozes do navegador (anunciante e conversa entre lutadores), no idioma do jogo (inglês ou alemão), grátis.
+// Ficam ligadas por padrão. Para desligar: adicione ?mudo=1 na URL ou use o botão "Announcer".
+const LEGACY_TTS_DEFAULT = !new URLSearchParams(location.search).has('mudo');
+// Escolhe vozes do navegador no idioma do jogo (masculina e feminina quando existirem).
+// en: prefere en-US · de: prefere de-DE (Anna, Markus, Google Deutsch, Microsoft Katja/Conrad...). Listas em textos.js.
+function pickPtVoices(voices) { // (o nome ficou; agora escolhe vozes no idioma do jogo)
+  const pt = voices.filter(v => T.vozPrefixo.test(v.lang));
+  const list = pt.filter(v => T.vozRegiao.test(v.lang));
+  const pool = list.length ? list : pt;
+  const fem = T.vozFem;
+  const mas = T.vozMasc;
+  const female = pool.find(v => fem.test(v.name));
+  const male = pool.find(v => mas.test(v.name) && !fem.test(v.name)) || pool.find(v => v !== female);
+  return { male: male || pool[0] || null, female: female || pool.find(v => v !== male) || pool[0] || null };
+}
+// Primeira voz cujo nome contém um dos nomes da lista
+const vozPorNome = (voices, nomes) => voices.find(v => nomes.some(n => v.name.includes(n)));
+
 class AnnouncerTTS {
   constructor() {
     this.synth = window.speechSynthesis;
     this.voice = null;
-    this.enabled = true;
+    this.enabled = LEGACY_TTS_DEFAULT;
     this.queue = [];
     this.speaking = false;
     this.isBusy = false; // Flag untuk hindari bentrok
     
-    // Load voices
-    this.synth.onvoiceschanged = () => this.loadVoice();
+    // Load voices (addEventListener: com onvoiceschanged, a conversa dos lutadores apagava este aviso)
+    this.synth.addEventListener('voiceschanged', () => this.loadVoice());
     this.loadVoice();
   }
   
   loadVoice() {
     const voices = this.synth.getVoices();
-    // Prioritas: Indonesia laki-laki > Inggris laki-laki > apapun
-    this.voice = voices.find(v => 
-      v.lang.startsWith('id') && !v.name.includes('Female') && !v.name.includes('Perempuan')
-    ) || voices.find(v => 
-      v.lang.startsWith('id')
-    ) || voices.find(v => 
-      v.name.includes('Google UK English Male') ||
-      v.name.includes('Microsoft David') ||
-      v.name.includes('Microsoft Mark') ||
-      v.name.includes('Guy')
-    ) || voices.find(v => v.lang.startsWith('en') && !v.name.includes('Female')) || voices[0];
+    // Prioridade: voz masculina do idioma (en-US / de-DE) > nomes conhecidos > outra voz do idioma > qualquer voz.
+    // Em alemão, sem nenhuma voz alemã, fica sem voz fixa: o navegador escolhe pela utterance.lang = 'de-DE'.
+    this.voice = pickPtVoices(voices).male || vozPorNome(voices, T.vozesMascPreferidas)
+      || voices.find(v => T.vozPrefixo.test(v.lang) && !v.name.includes('Female'))
+      || (IDIOMA === 'en' ? voices[0] : null);
   }
   
   toggle() {
@@ -4098,7 +4530,7 @@ class AnnouncerTTS {
       const utterance = new SpeechSynthesisUtterance(text);
       
       if (this.voice) utterance.voice = this.voice;
-      utterance.lang = this.voice?.lang || 'id-ID';
+      utterance.lang = this.voice?.lang || T.vozLang;
       utterance.rate = 0.85;  // Lambat untuk efek dramatis (gaya tinju)
       utterance.pitch = 0.8;  // Rendah untuk suara berwibawa
       utterance.volume = 1.0;
@@ -4133,61 +4565,33 @@ class AnnouncerTTS {
   
   // Pembukaan (saat round dimulai)
   announceRoundStart(round) {
-    this.announce(`Ronde ${round}! Siap! Bertarung!`, { priority: true });
+    this.announce(T.anuncioRodada(round), { priority: true });
   }
   
   // Pemenang (dengan selamat dan dramatis)
   announceWinner(name) {
     // Sequence dramatis seperti pembaca tinju
-    this.announce(`Dan pemenangnya adalah...`, { priority: true, delay: 0 });
-    this.announce(`${name}!`, { priority: false, delay: 1500 });
-    this.announce(`Selamat kepada ${name}! Juara Battle Ring!`, { priority: false, delay: 1000 });
+    this.announce(T.anuncioVencedor1, { priority: true, delay: 0 });
+    this.announce(T.anuncioVencedor2(name), { priority: false, delay: 1500 });
+    this.announce(T.anuncioVencedor3(name), { priority: false, delay: 1000 });
   }
   
   // Seri
   announceDraw() {
-    this.announce(`Seri! Tidak ada yang selamat! Pertarungan berakhir imbang!`, { priority: true });
+    this.announce(T.anuncioEmpate, { priority: true });
   }
   
   // Gift (dengan variasi berdasarkan efek game)
   announceGift(name, effectName, tier) {
-    const messages = {
-      'vip': [
-        `${name} aktifkan ${effectName}! Semua terbang!`,
-        `${name} dengan ${effectName}! Luar biasa!`,
-        `${name} gunakan ${effectName}! Kekuatan dahsyat!`
-      ],
-      'big': [
-        `${name} aktifkan ${effectName}! Kekuatan besar!`,
-        `${name} dengan ${effectName}! Dahsyat!`,
-        `${name} gunakan ${effectName}! Luar biasa!`
-      ],
-      'medium': [
-        `${name} aktifkan ${effectName}! Bagus!`,
-        `${name} dengan ${effectName}! Mantap!`,
-        `${name} gunakan ${effectName}! Serangan!`
-      ],
-      'small': [
-        `${name} dapat ${effectName}!`,
-        `${name} dengan ${effectName}!`,
-        `${name} aktifkan ${effectName}!`
-      ]
-    };
-    
-    const tierMessages = messages[tier] || messages['small'];
-    const msg = tierMessages[Math.floor(Math.random() * tierMessages.length)];
+    const tierMessages = T.anuncioPresente[tier] || T.anuncioPresente.small;
+    const msg = tierMessages[Math.floor(Math.random() * tierMessages.length)](name, effectName);
     this.announce(msg);
   }
   
   // Eliminasi
   announceElimination(name) {
-    const messages = [
-      `${name} tereliminasi!`,
-      `${name} keluar dari arena!`,
-      `${name} gugur!`,
-      `${name} jatuh! Tidak bisa bangun!`
-    ];
-    const msg = messages[Math.floor(Math.random() * messages.length)];
+    const messages = T.anuncioEliminacao;
+    const msg = messages[Math.floor(Math.random() * messages.length)](name);
     this.announce(msg);
   }
   
@@ -4200,7 +4604,7 @@ class AnnouncerTTS {
   
   // Viewer join
   announceJoin(name) {
-    this.announce(`${name} masuk arena!`);
+    this.announce(T.anuncioEntrou(name));
   }
 }
 
@@ -4213,7 +4617,7 @@ class BanterTTS {
     this.synth = window.speechSynthesis;
     this.maleVoice = null;
     this.femaleVoice = null;
-    this.enabled = true;
+    this.enabled = false; // conversa entre lutadores: começa DESLIGADA (botão "Conversa dos lutadores")
     this.lastInteraction = Date.now();
     this.history = [];       // Track last 20 dialogue indices to avoid repeat
     this.maxHistory = 20;
@@ -4221,25 +4625,17 @@ class BanterTTS {
     this.banterCount = 0;
     this.isSpeaking = false; // Prevent overlapping banter
 
-    this.synth.onvoiceschanged = () => this.loadVoices();
+    this.synth.addEventListener('voiceschanged', () => this.loadVoices());
     this.loadVoices();
     this.startIdleTimer();
   }
 
   loadVoices() {
     const voices = this.synth.getVoices();
-    // Suara laki-laki Indonesia
-    this.maleVoice = voices.find(v =>
-      v.lang.startsWith('id') && !v.name.includes('Female') && !v.name.includes('Perempuan')
-    ) || voices.find(v => v.lang.startsWith('id')) || voices.find(v =>
-      v.name.includes('Google UK English Male') || v.name.includes('Microsoft David')
-    );
-    // Suara perempuan Indonesia
-    this.femaleVoice = voices.find(v =>
-      v.lang.startsWith('id') && (v.name.includes('Female') || v.name.includes('Perempuan'))
-    ) || voices.find(v => v.lang.startsWith('id') && v !== this.maleVoice) || voices.find(v =>
-      v.name.includes('Google UK English Female') || v.name.includes('Microsoft Zira')
-    );
+    // Vozes no idioma do jogo (masculina e feminina)
+    const pt = pickPtVoices(voices);
+    this.maleVoice = pt.male || vozPorNome(voices, T.vozesMascPreferidas);
+    this.femaleVoice = pt.female || vozPorNome(voices, T.vozesFemPreferidas);
     // Flag: kalau pakai voice yang sama, bedakan pakai pitch
     this.sameVoice = (this.maleVoice && this.femaleVoice && this.maleVoice === this.femaleVoice);
     console.log('[BanterTTS] Male:', this.maleVoice?.name, '| Female:', this.femaleVoice?.name, '| SameVoice:', this.sameVoice);
@@ -4282,283 +4678,11 @@ class BanterTTS {
     const dominated = hp2 > hp1 * 1.5;
     const close = Math.abs(hp1 - hp2) < 10;
 
-    return [
-      // === KATEGORI 1: Sapaan (12) ===
-      { cat: 'sapaan', type: 'dialog', male: `Halo ${n2}! Siap bertarung?`, female: `Siap ${n1}! Aku tidak akan kalah!` },
-      { cat: 'sapaan', type: 'dialog', male: `${n2}! Kamu berani lawan aku?`, female: `Berani dong ${n1}! Ayo!` },
-      { cat: 'sapaan', type: 'dialog', male: `Wah ${n2} kelihatan kuat hari ini!`, female: `Terima kasih ${n1}! Kamu juga!` },
-      { cat: 'sapaan', type: 'dialog', male: `Selamat datang di arena, ${n2}!`, female: `Siap tempur, ${n1}!` },
-      { cat: 'sapaan', type: 'dialog', male: `${n2}! Lama tidak jumpa!`, female: `Iya ${n1}! Kangen bertarung!` },
-      { cat: 'sapaan', type: 'dialog', male: `Akhirnya kita bertemu lagi, ${n2}!`, female: `Siap ${n1}! Kali ini aku menang!` },
-      { cat: 'sapaan', type: 'dialog', male: `${n2}! Energimu hari ini beda!`, female: `Tentu ${n1}! Aku sudah siap seratus persen!` },
-      { cat: 'sapaan', type: 'dialog', male: `Halo ${n2}! Sudah pemanasan?`, female: `Sudah ${n1}! Otot-ototku siap!` },
-      { cat: 'sapaan', type: 'dialog', male: `${n2}! Senang bisa lawan kamu!`, female: `Sama ${n1}! Ini bakal seru!` },
-      { cat: 'sapaan', type: 'dialog', male: `Wah ${n2} datang dengan aura berbeda!`, female: `Percaya diri, ${n1}!` },
-      { cat: 'sapaan', type: 'dialog', male: `Hey ${n2}! Siap mental?`, female: `Mental baja, ${n1}!` },
-      { cat: 'sapaan', type: 'dialog', male: `${n2}! Ayo kita beri tontonan bagus!`, female: `Setuju ${n1}! Show time!` },
+    const d = (cat, male, female, cond) => ({ cat, type: 'dialog', male, female, cond });
+    const nr = (cat, text) => ({ cat, type: 'narrator', text });
 
-      // === KATEGORI 2: Taunt / Tantangan (12) ===
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Ayo maju! Jangan lari!`, female: `Aku tidak lari ${n1}! Siap-siap kalah!` },
-      { cat: 'taunt', type: 'dialog', male: `Siapa yang mau lawan aku?`, female: `Aku ${n1}! Ayo bertarung!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Bersiaplah!`, female: `Aku sudah siap ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Kamu yakin mau lawan aku?`, female: `Yakin banget ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `Aku tidak akan kasih ampun, ${n2}!`, female: `Jangan ${n1}! Aku juga tidak akan!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Lihat tinjuku!`, female: `Tinjuku lebih keras, ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `Siapa yang kalah duluan ya?`, female: `Bukan aku, ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Jangan sampai nangis ya!`, female: `Aku tidak pernah nangis, ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `Hari ini aku yang menang, ${n2}!`, female: `Mimpi ${n1}! Ini hariku!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Kamu sudah siap mental?`, female: `Sudah ${n1}! Ayo buktikan!` },
-      { cat: 'taunt', type: 'dialog', male: `Aku tidak akan mundur, ${n2}!`, female: `Coba saja ${n1}!` },
-      { cat: 'taunt', type: 'dialog', male: `${n2}! Arena ini milikku!`, female: `Kita lihat saja, ${n1}!` },
-
-      // === KATEGORI 3: Obrolan Ringan (15) ===
-      { cat: 'ringan', type: 'dialog', male: `Cuaca bagus hari ini ya ${n2}!`, female: `Iya ${n1}! Cocok buat bertarung!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Mau makan apa nanti?`, female: `Mau makan kemenangan ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Siapa yang menang ya hari ini?`, female: `Pasti aku ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Kamu sudah latihan?`, female: `Sudah ${n1}! Ayo buktikan!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Tadi lihat apa di jalan?`, female: `Aku lihat jalan menuju kemenangan, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Hari ini hari yang baik buat bertarung!`, female: `Setiap hari baik kalau lawan kamu, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Kamu tim pagi atau malam?`, female: `Tim bertarung, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Tadi aku dengar lagu bagus!`, female: `Lagu kemenangan, ${n1}?` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Sudah sarapan?`, female: `Sudah! Makan semangat, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Aku punya firasat bagus hari ini!`, female: `Firasat kalah, ${n1}? Haha!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Kamu percaya takdir?`, female: `Percaya! Takdirku menang, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Malam ini bintang-bintang mendukungku!`, female: `Bintang mendukung yang lebih kuat, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Kamu pernah mimpi aneh?`, female: `Mimpi mengalahkan kamu, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `Aku suka aroma arena ini!`, female: `Aroma kemenangan, ${n1}!` },
-      { cat: 'ringan', type: 'dialog', male: `${n2}! Siapa idolamu?`, female: `Pemenang, ${n1}! Seperti aku!` },
-
-      // === KATEGORI 4: Motivasi (10) ===
-      { cat: 'motivasi', type: 'dialog', male: `Ayo semangat ${n2}!`, female: `Semangat ${n1}! Kita bisa!` },
-      { cat: 'motivasi', type: 'dialog', male: `${n2}! Jangan menyerah!`, female: `Tidak akan ${n1}!` },
-      { cat: 'motivasi', type: 'dialog', male: `Siapa yang mau jadi juara?`, female: `Aku ${n1}! Pasti aku!` },
-      { cat: 'motivasi', type: 'dialog', male: `${n2}! Ayo tunjukkan kekuatanmu!`, female: `Siap ${n1}! Lihat ini!` },
-      { cat: 'motivasi', type: 'dialog', male: `Kita bertarung dengan terhormat!`, female: `Setuju ${n1}! Fair play!` },
-      { cat: 'motivasi', type: 'dialog', male: `${n2}! Berikan yang terbaik!`, female: `Selalu ${n1}! Seratus persen!` },
-      { cat: 'motivasi', type: 'dialog', male: `Yang kuat yang menang!`, female: `Aku yang paling kuat, ${n1}!` },
-      { cat: 'motivasi', type: 'dialog', male: `${n2}! Jangan ragu!`, female: `Tidak pernah ragu, ${n1}!` },
-      { cat: 'motivasi', type: 'dialog', male: `Ini saatnya membuktikan!`, female: `Sudah waktunya, ${n1}!` },
-      { cat: 'motivasi', type: 'dialog', male: `${n2}! Fight with honor!`, female: `Always, ${n1}!` },
-
-      // === KATEGORI 5: Reaksi Game / Pertarungan (15) - context-aware ===
-      { cat: 'reaksi', type: 'dialog', cond: dominated, male: `Wah ${n2} lagi dominan!`, female: `Memang aku kuat, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: lowHp, male: `${n2}! HP-mu tinggal sedikit!`, female: `Masih cukup buat kalahkan kamu, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: close, male: `Pertarungan ini seru banget!`, female: `Belum selesai, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `${n2}! Kok bisa sekuat itu!`, female: `Latihan keras, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `Wah hampir kena!`, female: `Beruntung ${n1}! Tapi tidak lama!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `${n2}! Pertahananmu bagus!`, female: `Tapi seranganmu juga, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: bothLow, male: `Siapa yang habis duluan ya?`, female: `Bukan aku, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: close, male: `${n2}! Kamu benar-benar tangguh!`, female: `Kamu juga ${n1}! Ini seimbang!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `Pukulan yang bagus, ${n2}!`, female: `Terima kasih ${n1}! Ini belum semua!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `Aku hampir jatuh tadi!`, female: `Hati-hati ${n1}! Tapi aku tidak kasih ampun!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `${n2}! Stamina-mu luar biasa!`, female: `Aku bisa seharian, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `Pertarungan ini bakal jadi legenda!`, female: `Sudah pasti, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `${n2}! Kok kamu tahan terus!`, female: `Keras kepala, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: true, male: `Wah serangan balik yang cepat!`, female: `Refleks ku, ${n1}!` },
-      { cat: 'reaksi', type: 'dialog', cond: close, male: `Siapa yang lebih kuat ya?`, female: `Sudah jelas, ${n1}! Aku!` },
-
-      // === KATEGORI 6: Komentar Arena (8) - context-aware ===
-      { cat: 'arena', type: 'dialog', male: `Arena ini keren ya ${n2}!`, female: `Iya ${n1}! Cocok buat pertarungan epik!` },
-      { cat: 'arena', type: 'dialog', male: `${n2}! Kamu suka arena ini?`, female: `Suka! Tapi lebih suka menang, ${n1}!` },
-      { cat: 'arena', type: 'dialog', male: `Suasana di sini berbeda ya!`, female: `Lebih seru, ${n1}!` },
-      { cat: 'arena', type: 'dialog', male: `${n2}! Arena ini membawa hoki!`, female: `Hoki untuk siapa, ${n1}? Haha!` },
-      { cat: 'arena', type: 'dialog', male: `Wah cahayanya bagus!`, female: `Cocok buat pertarungan terakhir, ${n1}!` },
-      { cat: 'arena', type: 'dialog', male: `${n2}! Arena ini punya energi khusus!`, female: `Aku bisa merasakannya, ${n1}!` },
-      { cat: 'arena', type: 'dialog', male: `Aku suka suasana gelap!`, female: `Gelap tapi penuh semangat, ${n1}!` },
-      { cat: 'arena', type: 'dialog', male: `Terang bikin semangat!`, female: `Terang seperti masa depanku, ${n1}!` },
-
-      // === KATEGORI 7: Humor / Lucu (12) ===
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu makan apa kok kuat banget?`, female: `Makan semangat, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `Aku lupa bawa bekal!`, female: `Kekalahanmu jadi bekal, ${n1}! Haha!` },
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu punya jurus andalan?`, female: `Ada! Jurus rahasia, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `Kalau aku menang, kamu traktir!`, female: `Kalau aku menang, kamu yang traktir, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu pernah kalah?`, female: `Pernah! Tapi bukan dari kamu, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `Aku baru ingat ada janji nanti!`, female: `Janji kalah, ${n1}? Haha!` },
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu kok bisa secepat itu?`, female: `Rahasia, ${n1}! Tapi aku bisa lebih cepat!` },
-      { cat: 'humor', type: 'dialog', male: `Tadi aku hampir tertidur!`, female: `Tidur yang nyenyak setelah kalah, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu pakai sepatu apa?`, female: `Sepatu pemenang, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `Aku dengar suara perutku!`, female: `Itu suara kekalahan mendekat, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `${n2}! Kamu punya hobi?`, female: `Hobi menang, ${n1}!` },
-      { cat: 'humor', type: 'dialog', male: `Kalau kita tim, pasti tidak terkalahkan!`, female: `Tapi kita musuh, ${n1}! Jadi aku yang menang!` },
-
-      // === KATEGORI 8: Penonton / Viewers (8) - context-aware ===
-      { cat: 'penonton', type: 'dialog', male: `Wah banyak yang nonton ya ${n2}!`, female: `Ayo kasih show bagus, ${n1}!` },
-      { cat: 'penonton', type: 'dialog', male: `${n2}! Sapa penonton dong!`, female: `Halo semuanya! Terima kasih sudah nonton!` },
-      { cat: 'penonton', type: 'dialog', male: `Penonton mau siapa yang menang?`, female: `Pasti pilih aku, ${n1}!` },
-      { cat: 'penonton', type: 'dialog', male: `${n2}! Kita performa buat mereka!`, female: `Sudah pasti, ${n1}! Give them a show!` },
-      { cat: 'penonton', type: 'dialog', male: `Wah ada yang baru masuk!`, female: `Selamat datang! Nikmati pertarungannya!` },
-      { cat: 'penonton', type: 'dialog', male: `${n2}! Viewers kita bertambah!`, female: `Karena pertarungan kita seru, ${n1}!` },
-      { cat: 'penonton', type: 'dialog', male: `Terima kasih sudah nonton!`, female: `Kalian membuat semangat kami!` },
-      { cat: 'penonton', type: 'dialog', male: `${n2}! Jangan kecewakan penonton!`, female: `Tidak akan! Ini untuk kalian!` },
-
-      // === KATEGORI 9: Waktu / Durasi Live (8) - context-aware ===
-      { cat: 'waktu', type: 'dialog', cond: ctx.streamMinutes > 10, male: `Udah ${ctx.streamMinutes} menit nih!`, female: `Waktu berlalu cepat kalau seru, ${n1}!` },
-      { cat: 'waktu', type: 'dialog', cond: ctx.streamMinutes > 30, male: `${n2}! Masih kuat?`, female: `Selamanya, ${n1}!` },
-      { cat: 'waktu', type: 'dialog', cond: true, male: `Malam ini panjang ya!`, female: `Panjang dan seru, ${n1}!` },
-      { cat: 'waktu', type: 'dialog', male: `${n2}! Kita belum selesai!`, female: `Belum! Ini baru permulaan, ${n1}!` },
-      { cat: 'waktu', type: 'dialog', cond: ctx.streamMinutes > 60, male: `Aku mulai lelah!`, female: `Jangan menyerah, ${n1}! Kita bisa!` },
-      { cat: 'waktu', type: 'dialog', male: `${n2}! Sudah berapa ronde?`, female: `Tidak terhitung, ${n1}! Yang penting menang!` },
-      { cat: 'waktu', type: 'dialog', male: `Jam berapa sekarang?`, female: `Jam kemenangan, ${n1}!` },
-      { cat: 'waktu', type: 'dialog', cond: ctx.streamMinutes > 45, male: `${n2}! Ini marathon ya?`, female: `Sprint menuju kemenangan, ${n1}!` },
-
-      // === KATEGORI 10: Makanan / Random Life (10) ===
-      { cat: 'random', type: 'dialog', male: `${n2}! Lapar ngga?`, female: `Lapar kemenangan, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `Tadi aku makan nasi goreng!`, female: `Nasi goreng energi, ${n1}?` },
-      { cat: 'random', type: 'dialog', male: `${n2}! Minum apa?`, female: `Minum semangat, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `Aku pengen kopi!`, female: `Kopi kemenangan, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `${n2}! Kamu suka musik?`, female: `Suka! Musik pertarungan, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `Tadi aku dengar lagu bagus!`, female: `Lagu tema kita, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `${n2}! Kamu punya hewan peliharaan?`, female: `Punya! Semangat juang, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `Aku mau liburan setelah ini!`, female: `Liburan sebagai juara, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `${n2}! Film favorit?`, female: `Film aksi! Seperti pertarungan kita, ${n1}!` },
-      { cat: 'random', type: 'dialog', male: `Aku suka hujan!`, female: `Hujan berkah, ${n1}!` },
-
-      // === KATEGORI 11: Gaming References (8) ===
-      { cat: 'gaming', type: 'dialog', male: `${n2}! Ini seperti game fighting!`, female: `Lebih seru dari game, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `Kalau ini game, kita sudah boss fight!`, female: `Boss-nya aku, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `${n2}! Kamu main game apa?`, female: `Game kehidupan, ${n1}! Dan aku menang!` },
-      { cat: 'gaming', type: 'dialog', male: `Kita butuh combo attack!`, female: `Combo masing-masing, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `${n2}! Kamu player satu atau dua?`, female: `Player satu selalu, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `Ini seperti final boss!`, female: `Dan aku yang menang, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `${n2}! Kamu pakai cheat?`, female: `Cheat-nya latihan, ${n1}!` },
-      { cat: 'gaming', type: 'dialog', male: `Game over belum, ${n2}!`, female: `Belum! Masih ada continue, ${n1}!` },
-
-      // === KATEGORI 12: Narrator / Single Voice (8) - context-aware ===
-      { cat: 'narrator', type: 'narrator', text: `Pertarungan semakin memanas! Siapa yang akan bertahan?` },
-      { cat: 'narrator', type: 'narrator', text: `Dua petarung saling berhadapan! Ini bakal epik!` },
-      { cat: 'narrator', type: 'narrator', text: `Penonton menahan napas! Siapa yang menyerang duluan?` },
-      { cat: 'narrator', type: 'narrator', text: `Wah! Pukulan yang luar biasa!` },
-      { cat: 'narrator', type: 'narrator', text: `Pertahanan kokoh! Tapi sampai kapan?` },
-      { cat: 'narrator', type: 'narrator', text: `Stamina mulai terkuras! Siapa yang lebih kuat?` },
-      { cat: 'narrator', type: 'narrator', text: `Ini adalah pertarungan terbaik malam ini!` },
-      { cat: 'narrator', type: 'narrator', text: `Penonton bersorak! Pertarungan belum selesai!` },
-
-      // === KATEGORI 13: CTA / Call to Action (12) ===
-      { cat: 'cta', type: 'dialog', male: `${n2}! Follow ya biar nambah kekuatan!`, female: `Setuju ${n1}! Follow semuanya!` },
-      { cat: 'cta', type: 'dialog', male: `Eh ${n2}! Kalian belum follow?`, female: `Follow dulu ${n1}! Gratis kok!` },
-      { cat: 'cta', type: 'dialog', male: `${n2}! Ajak teman-temanmu nonton!`, female: `Makin rame makin seru, ${n1}!` },
-      { cat: 'cta', type: 'dialog', male: `Yang belum follow, follow ya!`, female: `Biar kalian bisa nonton terus, ${n1}!` },
-      { cat: 'cta', type: 'dialog', male: `${n2}! Share live ini dong!`, female: `Ayo ${n1}! Biar viral!` },
-      { cat: 'cta', type: 'dialog', male: `Eh ada yang baru masuk! Sapa dong!`, female: `Halo! Jangan lupa follow ya!` },
-      { cat: 'cta', type: 'dialog', male: `${n2}! Like dulu sebelum nonton!`, female: `Like-nya bikin semangat, ${n1}!` },
-      { cat: 'cta', type: 'dialog', male: `Kalian mau lihat jurus baru?`, female: `Follow dulu baru kasih lihat!` },
-      { cat: 'cta', type: 'dialog', male: `${n2}! Comment dong di bawah!`, female: `Ayo interaksi, ${n1}! Jangan diem aja!` },
-      { cat: 'cta', type: 'dialog', male: `Yang suka battle, follow ya!`, female: `Setiap hari ada pertarungan seru, ${n1}!` },
-      { cat: 'cta', type: 'dialog', male: `${n2}! Ajak keluarga nonton bareng!`, female: `Makin rame makin heboh, ${n1}!` },
-      { cat: 'cta', type: 'narrator', text: `Follow akun ini buat nonton pertarungan seru setiap hari! Jangan sampai ketinggalan!` },
-
-      // === KATEGORI 14: Ngobrolin Kehidupan (12) ===
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Kamu bangun jam berapa?`, female: `Bangun jam kemenangan, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `Tadi aku lihat kucing lucu!`, female: `Kucing mana bisa lebih lucu dari aku, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Kamu suka musim apa?`, female: `Musim menang, ${n1}! Setiap hari!` },
-      { cat: 'hidup', type: 'dialog', male: `Aku pengen jalan-jalan ke pantai!`, female: `Pantai mana? Pantai kemenangan, ${n1}?` },
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Kamu tim kopi atau teh?`, female: `Tim semangat, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `Tadi hujan deras ya!`, female: `Hujan nggak bisa padamkan semangatku, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Kamu suka masak?`, female: `Masak strategi buat kalahkan kamu, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `Aku baru selesai olahraga!`, female: `Olahraga terbaik ya bertarung, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Pernah ke Jakarta?`, female: `Pernah! Tapi arena ini lebih seru, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `Aku suka sunrise!`, female: `Sunset lebih bagus, ${n1}! Kayak kemenangan kita!` },
-      { cat: 'hidup', type: 'dialog', male: `${n2}! Kamu takut hantu?`, female: `Hantu yang takut sama aku, ${n1}!` },
-      { cat: 'hidup', type: 'dialog', male: `Tadi aku mimpi aneh!`, female: `Mimpi menang lawan aku, ${n1}? Haha!` },
-
-      // === KATEGORI 15: Sport / Olahraga (10) ===
-      { cat: 'sport', type: 'dialog', male: `${n2}! Kamu suka sepak bola?`, female: `Suka! Tapi tinju lebih seru, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `Siapa tim favoritmu?`, female: `Tim pemenang, ${n1}! Seperti kita!` },
-      { cat: 'sport', type: 'dialog', male: `${n2}! Kamu pernah nonton UFC?`, female: `Ini UFC versi kita, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `Aku suka lari pagi!`, female: `Lari dari kekalahan, ${n1}? Haha!` },
-      { cat: 'sport', type: 'dialog', male: `${n2}! Badminton atau basket?`, female: `Battle! Itu olahraga terbaik, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `Siapa atlet favoritmu?`, female: `Kamu, ${n1}! Hahaha! Bercanda!` },
-      { cat: 'sport', type: 'dialog', male: `${n2}! Kamu suka renang?`, female: `Renang di lautan kemenangan, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `Olahraga apa yang paling susah?`, female: `Lawan aku, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `${n2}! Kamu pernah ikut kompetisi?`, female: `Ini kompetisi terbaik, ${n1}!` },
-      { cat: 'sport', type: 'dialog', male: `Aku mau push up seribu!`, female: `Push up lawan aku dulu, ${n1}!` },
-
-      // === KATEGORI 16: Teknologi / AI (8) ===
-      { cat: 'tech', type: 'dialog', male: `${n2}! Kamu kenal AI?`, female: `Kenal! AI yang bantu kita bertarung, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `Teknologi makin canggih ya!`, female: `Tapi semangat manusia tetap nomor satu, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `${n2}! Kamu main Mobile Legends?`, female: `Main! Tapi ini lebih seru, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `Aku mau bikin game sendiri!`, female: `Game tentang kita, ${n1}?` },
-      { cat: 'tech', type: 'dialog', male: `${n2}! Kamu punya TikTok?`, female: `Punya! Sekarang lagi live, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `HP-ku baterainya habis!`, female: `Semangatmu jangan habis juga, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `${n2}! Kamu suka edit video?`, female: `Edit video kemenangan, ${n1}!` },
-      { cat: 'tech', type: 'dialog', male: `Aku mau belajar coding!`, female: `Coding jurus baru, ${n1}?` },
-
-      // === KATEGORI 17: Indonesia / Lokal (10) ===
-      { cat: 'lokal', type: 'dialog', male: `${n2}! Kamu dari mana?`, female: `Dari arena pertarungan, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `Makanan favorit apa?`, female: `Nasi goreng pemenang, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `${n2}! Kamu suka rendang?`, female: `Suka! Rendang bikin kuat, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `Aku kangen kampung halaman!`, female: `Kampung halaman kita ya arena ini, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `${n2}! Batik atau songket?`, female: `Kostum pertarungan, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `Lagu Indonesia favorit?`, female: `Lagu semangat juang, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `${n2}! Kamu suka sate?`, female: `Sate enak! Tapi menang lebih enak, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `Aku mau ke Bali!`, female: `Bali bagus! Tapi arena ini lebih bagus, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `${n2}! Bahasa daerahmu apa?`, female: `Bahasa kemenangan, ${n1}!` },
-      { cat: 'lokal', type: 'dialog', male: `Indonesia itu indah ya!`, female: `Paling indah, ${n1}! Seperti pertarungan kita!` },
-
-      // === KATEGORI 18: Tips / Nasihat (10) ===
-      { cat: 'tips', type: 'dialog', male: `${n2}! Tips menang apa?`, female: `Jangan pernah menyerah, ${n1}!` },
-      { cat: 'tips', type: 'dialog', male: `Gimana cara jadi kuat?`, female: `Latihan terus, ${n1}! Seperti kita!` },
-      { cat: 'tips', type: 'dialog', male: `${n2}! Kamu pernah gagal?`, female: `Pernah! Tapi bangkit lagi, ${n1}!` },
-      { cat: 'tips', type: 'dialog', male: `Aku lagi butuh motivasi!`, female: `Kamu sudah di sini, ${n1}! Itu sudah hebat!` },
-      { cat: 'tips', type: 'dialog', male: `${n2}! Gimana ngadapi musuh kuat?`, female: `Fokus dan tenang, ${n1}!` },
-      { cat: 'tips', type: 'dialog', male: `Aku sering kalah!`, female: `Kalah itu belajar, ${n1}! Bangkit terus!` },
-      { cat: 'tips', type: 'dialog', male: `${n2}! Rahasia kemenangan?`, female: `Percaya diri, ${n1}! Seperti kamu sekarang!` },
-      { cat: 'tips', type: 'dialog', male: `Gimana cara fokus?`, female: `Hilangkan ragu, ${n1}! Maju terus!` },
-      { cat: 'tips', type: 'dialog', male: `${n2}! Kamu inspirasiku!`, female: `Kamu juga inspirasiku, ${n1}!` },
-      { cat: 'tips', type: 'dialog', male: `Aku mau jadi lebih baik!`, female: `Setiap hari adalah kesempatan, ${n1}!` },
-
-      // === KATEGORI 19: Hype / Support (10) ===
-      { cat: 'hype', type: 'dialog', male: `${n2}! KITA BISA!`, female: `BISA BANGET, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `SIAPA YANG KUAT?`, female: `KITA YANG KUAT, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `${n2}! SEMANGAT!`, female: `SEMANGAT JUGA, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `AYO MAJU TERUS!`, female: `MAJU TANPA RAGU, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `${n2}! JANGAN TAKUT!`, female: `TIDAK PERNAH TAKUT, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `KITA PETARUNG SEJATI!`, female: `SEJATI, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `${n2}! SHOW TIME!`, female: `LET'S GO, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `SIAPA JUARANYA?`, female: `KITA JUARANYA, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `${n2}! ENERGI PENUH!`, female: `FULL POWER, ${n1}!` },
-      { cat: 'hype', type: 'dialog', male: `TIDAK ADA YANG BISA STOP KITA!`, female: `TIDAK ADA, ${n1}! KITA TAK TERBEKALUKAN!` },
-
-      // === KATEGORI 20: Lucu / Absurd (10) ===
-      { cat: 'absurd', type: 'dialog', male: `${n2}! Aku lupa nama sendiri!`, female: `Nama kamu kalah, ${n1}! Haha!` },
-      { cat: 'absurd', type: 'dialog', male: `Tadi aku ketemu alien!`, female: `Alien juga takut sama kamu, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `${n2}! Kamu bisa terbang?`, female: `Bisa! Terbang tinggi, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `Aku punya kekuatan super!`, female: `Kekuatan super kalah, ${n1}? Haha!` },
-      { cat: 'absurd', type: 'dialog', male: `${n2}! Kamu robot ya?`, female: `Robot pemenang, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `Aku bisa baca pikiran!`, female: `Baca ini: aku menang, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `${n2}! Kamu dari masa depan?`, female: `Dari masa depan yang penuh kemenangan, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `Aku mimpi bisa teleport!`, female: `Teleport ke kemenangan, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `${n2}! Kamu punya jubah super?`, female: `Jubah kemenangan, ${n1}!` },
-      { cat: 'absurd', type: 'dialog', male: `Aku mau jadi superhero!`, female: `Superhero arena, ${n1}!` },
-
-      // === KATEGORI 21: Penonton Interaktif (10) ===
-      { cat: 'interaktif', type: 'narrator', text: `Kalian yang nonton, siapa yang jagoin? Kasih tahu di chat!` },
-      { cat: 'interaktif', type: 'narrator', text: `Yang baru masuk, jangan lupa follow ya! Gratis kok!` },
-      { cat: 'interaktif', type: 'narrator', text: `Chat rame dong! Siapa yang mau lihat jurus baru?` },
-      { cat: 'interaktif', type: 'narrator', text: `Yang sudah follow, kasih like ya! Biar makin semangat!` },
-      { cat: 'interaktif', type: 'narrator', text: `Kalian mau lihat pertarungan lebih seru? Ajak teman!` },
-      { cat: 'interaktif', type: 'narrator', text: `Siapa yang lagi nonton sambil makan? Jangan tersedak ya!` },
-      { cat: 'interaktif', type: 'narrator', text: `Yang belum follow, follow dulu! Nanti nyesel lho!` },
-      { cat: 'interaktif', type: 'narrator', text: `Kalian seru-seru! Terima kasih sudah nonton!` },
-      { cat: 'interaktif', type: 'narrator', text: `Mau lihat pertarungan epik? Stay terus ya!` },
-      { cat: 'interaktif', type: 'narrator', text: `Yang suka battle, share live ini ke teman-teman kalian!` },
-
-      // === KATEGORI 22: Waktu / Jam (4) - context-aware ===
-      { cat: 'jam', type: 'dialog', male: `Aku ngantuk nih!`, female: `Jangan ngantuk, ${n1}! Pertarungan belum selesai!` },
-      { cat: 'jam', type: 'dialog', male: `Waktu berlalu cepat!`, female: `Karena seru, ${n1}!` },
-      { cat: 'jam', type: 'dialog', male: `${n2}! Kita sudah lama bertarung!`, female: `Belum selesai, ${n1}!` },
-      { cat: 'jam', type: 'dialog', male: `${n2}! Istirahat dulu?`, female: `Istirahat setelah menang, ${n1}!` },
-
-      // === KATEGORI 23: Pertanyaan ke Penonton (8) ===
-      { cat: 'tanya', type: 'narrator', text: `Kalian pilih mana: serangan cepat atau pertahanan kuat?` },
-      { cat: 'tanya', type: 'narrator', text: `Siapa yang pernah lihat pertarungan lebih seru dari ini?` },
-      { cat: 'tanya', type: 'narrator', text: `Kalau kalian yang di arena, pilih karakter mana?` },
-      { cat: 'tanya', type: 'narrator', text: `Menurut kalian, siapa yang bakal menang?` },
-      { cat: 'tanya', type: 'narrator', text: `Kalian mau lihat arena apa nanti?` },
-      { cat: 'tanya', type: 'narrator', text: `Siapa yang sudah nonton dari tadi? Setia banget!` },
-      { cat: 'tanya', type: 'narrator', text: `Kalian suka pertarungan tadi?` },
-      { cat: 'tanya', type: 'narrator', text: `Yang baru masuk, dari mana kalian?` },
-    ];
+    // As falas ficam em textos.js (T.dialogos), em inglês e alemão, na mesma ordem
+    return T.dialogos(n1, n2, ctx, { lowHp, bothLow, dominated, close }, d, nr);
   }
 
   speakBanter() {
@@ -4681,7 +4805,7 @@ class BanterTTS {
     }
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang || 'id-ID';
+    utterance.lang = voice?.lang || T.vozLang;
     utterance.rate = rate;
     utterance.pitch = pitch;
     utterance.volume = 0.8;
@@ -4697,19 +4821,30 @@ window.banter = banter;  // Expose untuk debug
 
 function toggleTTS() {
   const enabled = announcer.toggle();
-  banter.enabled = enabled;
   const btn = document.getElementById("ttsToggleBtn");
   btn.textContent = enabled ? "Announcer: ON" : "Announcer: OFF";
   btn.style.background = enabled ? "#ff8800" : "#222";
   btn.style.color = enabled ? "#fff" : "#ccc";
-  addNotification(enabled ? "Announcer aktif!" : "Announcer nonaktif");
+  addNotification(enabled ? "Announcer on!" : "Announcer off");
 }
 
 function testAnnouncer() {
   if (!announcer.enabled) toggleTTS();
-  announcer.announce("Ladies and gentlemen! Welcome to Battle Ring! Let the fight begin!", true);
+  announcer.announce(T.anuncioTeste, true);
 }
 
+// Liga e desliga só a conversa entre os lutadores (balões e vozes do navegador)
+function toggleBanter() {
+  banter.enabled = !banter.enabled;
+  if (!banter.enabled && banter.synth) { banter.synth.cancel(); banter.isSpeaking = false; }
+  const btn = document.getElementById("banterToggleBtn");
+  btn.textContent = banter.enabled ? "Fighter chat: ON" : "Fighter chat: OFF";
+  btn.style.background = banter.enabled ? "#ff8800" : "#222";
+  btn.style.color = banter.enabled ? "#fff" : "#ccc";
+  addNotification(banter.enabled ? "Fighter chat on" : "Fighter chat off");
+  if (typeof updateStatusBox === 'function') updateStatusBox();
+}
+window.toggleBanter = toggleBanter;
 window.toggleTTS = toggleTTS;
 window.testAnnouncer = testAnnouncer;
 
@@ -4731,7 +4866,9 @@ document.getElementById('connectBtn').addEventListener('click', (e) => {
 
 window.toggleConnectPopup = function() {
   connectPopupOpen = !connectPopupOpen;
-  document.getElementById('connectPopup').style.display = connectPopupOpen ? 'block' : 'none';
+  const caixa = document.getElementById('connectPopup');
+  if (caixa.parentNode !== document.body) document.body.appendChild(caixa); // fora da barra do topo, para ficar por cima de tudo
+  caixa.style.display = connectPopupOpen ? 'block' : 'none';
   if (connectPopupOpen) {
     document.getElementById('connectUsername').focus();
   }
@@ -4742,7 +4879,7 @@ window.connectFromGame = async function() {
   if (!username) return;
   
   const statusEl = document.getElementById('connectStatus');
-  statusEl.textContent = 'Menghubungkan...';
+  statusEl.textContent = 'Connecting...';
   statusEl.style.color = '#888';
   
   // Clear old players first (with proper dispose)
@@ -4750,7 +4887,7 @@ window.connectFromGame = async function() {
   for (const id of oldIds) {
     removePlayer(id);
   }
-  addNotification('Menghapus data pemain lama...', '');
+  addNotification(T.apagandoJogadores, '');
   
   // Update ROOM
   window.ROOM = username;
@@ -4789,7 +4926,7 @@ window.connectFromGame = async function() {
       });
       socket.on('viewer-join', async (data) => {
         if (!players.has(data.uniqueId) && !pendingPlayers.has(data.uniqueId)) {
-          const p = await createPlayer(data);
+          const p = await createPlayer({ ...data, _passivo: true });
           if (p) {
             SFX.join();
           }
@@ -4802,13 +4939,13 @@ window.connectFromGame = async function() {
       socket.on('connection-status', (data) => {
         console.log('Connection status:', data);
         if (data.connected) {
-          statusEl.textContent = `✅ Terhubung ke @${username}!`;
+          statusEl.textContent = `✅ Connected to @${username}!`;
           statusEl.style.color = '#00ff88';
-          addNotification(`Live terhubung! Room: ${data.roomId}`, 'power');
+          addNotification(T.conectadoLive(data.roomId), 'power');
         } else if (data.error) {
           statusEl.textContent = `❌ ${data.error}`;
           statusEl.style.color = '#ff4444';
-          addNotification(`Error: ${data.error}`, '');
+          addNotification(T.erro(data.error), '');
         }
       });
       
@@ -4816,15 +4953,15 @@ window.connectFromGame = async function() {
       socket.on('viewer-list', async (viewers) => {
         if (!viewers || viewers.length === 0) return;
         console.log(`Viewer list received: ${viewers.length} viewers`);
-        addNotification(`${viewers.length} penonton terdeteksi!`, 'power');
+        addNotification(T.espectadoresEncontrados(viewers.length), 'power');
         
         const existingPlayers = players.size;
         const toJoin = viewers.slice(0, Math.max(3, 5 - existingPlayers));
         for (const viewer of toJoin) {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-            const p = await createPlayer(viewer);
+            const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
-              addNotification(`${viewer.nickname} masuk arena!`, '');
+              addNotification(T.entrouArenaSimples(viewer.nickname), '');
             }
           }
         }
@@ -4837,18 +4974,18 @@ window.connectFromGame = async function() {
         
         for (const viewer of viewers) {
           if (!players.has(viewer.uniqueId) && !pendingPlayers.has(viewer.uniqueId)) {
-            const p = await createPlayer(viewer);
+            const p = await createPlayer({ ...viewer, _passivo: true });
             if (p) {
-              addNotification(`${viewer.nickname} masuk arena!`, '');
+              addNotification(T.entrouArenaSimples(viewer.nickname), '');
             }
           }
         }
       });
       
       // Update UI
-      statusEl.textContent = 'Terhubung!';
+      statusEl.textContent = 'Connected!';
       statusEl.style.color = '#00ff88';
-      addNotification(`Terhubung ke @${username}!`, 'power');
+      addNotification(T.conectadoA(username), 'power');
       
       // Update URL without reload
       const url = new URL(window.location);
@@ -4861,7 +4998,7 @@ window.connectFromGame = async function() {
         statusEl.textContent = '';
       }, 2000);
     } else {
-      statusEl.textContent = 'Error: ' + (data.error || 'Gagal');
+      statusEl.textContent = 'Error: ' + (data.error || 'Failed');
       statusEl.style.color = '#ff4444';
     }
   } catch (err) {
@@ -4942,7 +5079,7 @@ function setupFocusButtons() {
       focusCamEnabled = true;
       setupFocusButtons(); // refresh highlight
       showAnimButtons(p);
-      addNotification(`Focused on ${p.nickname}`);
+      addNotification(`Camera on ${p.nickname}`);
     };
     container.appendChild(btn);
   });
@@ -4951,14 +5088,14 @@ function setupFocusButtons() {
   if (focusPlayer) {
     const ufBtn = document.createElement('button');
     ufBtn.className = 'dbtn';
-    ufBtn.textContent = 'Unfocus';
+    ufBtn.textContent = 'Release camera';
     ufBtn.style.color = '#ff8800';
     ufBtn.onclick = () => {
       focusPlayer = null;
       focusCamEnabled = false;
       document.getElementById('animSection').style.display = 'none';
       setupFocusButtons();
-      addNotification('Camera unfocused');
+      addNotification('Camera released');
     };
     container.appendChild(ufBtn);
   }
@@ -5021,17 +5158,18 @@ window._debugAction = function(action) {
       if ((roundState === 'WAITING' || roundState === 'INTERMISSION') && players.size >= MIN_PLAYERS_TO_START) {
         setRoundState('COUNTDOWN');
       } else {
-        addNotification(`Need ${MIN_PLAYERS_TO_START}+ players (${players.size} now)`);
+        addNotification(`Needs ${MIN_PLAYERS_TO_START}+ players (${players.size} now)`);
       }
       break;
     case 'auto':
       autoPlay = !autoPlay;
-      addNotification(autoPlay ? 'Auto-play ON' : 'Auto-play OFF');
+      addNotification(autoPlay ? 'Auto play on' : 'Auto play off');
+      updateAutoPlayBtn();
       break;
     case 'shrink':
       arenaRadius = Math.max(ARENA_END_RADIUS, arenaRadius - 2);
       updateArenaVisuals();
-      addNotification(`Arena shrunk to ${arenaRadius.toFixed(1)}`);
+      addNotification(`Arena shrank to ${arenaRadius.toFixed(1)}`);
       break;
     case 'autocam':
       autoCamEnabled = !autoCamEnabled;
@@ -5039,7 +5177,7 @@ window._debugAction = function(action) {
       acBtn.textContent = autoCamEnabled ? 'AutoCam: ON' : 'AutoCam: OFF';
       acBtn.style.background = autoCamEnabled ? '#44aaff' : '#222';
       acBtn.style.color = autoCamEnabled ? '#fff' : '#ccc';
-      addNotification(autoCamEnabled ? 'Auto Camera ON' : 'Auto Camera OFF');
+      addNotification(autoCamEnabled ? 'Auto camera on' : 'Auto camera off');
       break;
   }
 };
@@ -5054,25 +5192,29 @@ const voiceRecentContext = [];
 const MAX_VOICE_CONTEXT = 5;
 const MAX_VOICE_QUEUE = 4;
 const VOICE_COOLDOWN = 3000; // min gap between API calls
-const SUMO_VOICE_ID = 'INmScOFtmeMGA4p0XRr1'; // Nurin — Malaysian female, upbeat & cheerful
+const SUMO_VOICE_ID = null; // null = o servidor usa ELEVENLABS_VOICE_ID do .env (narrador padrão)
 let lastVoiceTime = 0;
 let voiceSubtitleTimer = null;
+let voiceCurrent = null; // { audio, item } da fala que está tocando
 
 function toggleVoiceCommentary() {
   voiceEnabled = !voiceEnabled;
   const btn = document.getElementById('voiceToggleBtn');
   const indicator = document.getElementById('voiceIndicator');
-  btn.textContent = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
-  btn.style.background = voiceEnabled ? '#ec4899' : '#222';
-  btn.style.color = voiceEnabled ? '#fff' : '#ccc';
-  indicator.style.display = voiceEnabled ? 'block' : 'none';
+  if (btn) {
+    btn.textContent = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+    btn.style.background = voiceEnabled ? '#ec4899' : '#222';
+    btn.style.color = voiceEnabled ? '#fff' : '#ccc';
+  }
+  if (indicator) indicator.style.display = voiceEnabled ? 'block' : 'none';
+  if (typeof updateStatusBox === 'function') updateStatusBox();
   if (voiceEnabled) {
     // Unlock audio context for autoplay
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = ctx.createBuffer(1, 1, 22050);
     const src = ctx.createBufferSource();
     src.buffer = buf; src.connect(ctx.destination); src.start();
-    document.getElementById('voiceStatusText').textContent = 'Voice Ready';
+    document.getElementById('voiceStatusText').textContent = T.narradorPronto;
   }
 }
 
@@ -5085,24 +5227,98 @@ function testVoice() {
 }
 
 // Queue a game event for voice commentary
+// ===== Registro do narrador (diagnóstico) =====
+// Cada fala ganha um número. Cada etapa fica registrada com o horário e o estado do jogo naquele momento.
+// No console aparece como [NARRADOR]. Para ver tudo em tabela: narradorTabela() no console.
+const NARRADOR_T0 = Date.now();
+let narradorSeq = 0;
+window.narradorLog = [];
+function narradorLog(id, etapa, info = {}) {
+  const estado = `${roundState} r${roundNumber} vivos=${typeof countAlivePlayers === 'function' ? countAlivePlayers() : '?'}`;
+  const e = { s: +((Date.now() - NARRADOR_T0) / 1000).toFixed(1), id, etapa, estado, ...info };
+  window.narradorLog.push(e);
+  if (window.narradorLog.length > 500) window.narradorLog.shift();
+  console.log(`[NARRADOR] ${e.s}s #${id} ${etapa} | ${estado}` + (info.tipo ? ` | ${info.tipo}` : '') + (info.texto ? ` | "${info.texto}"` : '') + (info.obs ? ` | ${info.obs}` : ''));
+}
+window.narradorTabela = () => console.table(window.narradorLog);
+// ?ensaio (falas de 3 s) ou ?ensaio=10 (falas de 10 s, para imitar o modo 2): não chama o servidor nem o ElevenLabs
+const NARRADOR_ENSAIO = new URLSearchParams(location.search).has('ensaio')
+  ? (parseFloat(new URLSearchParams(location.search).get('ensaio')) || 3) : 0;
+function audioMudo(seg) {
+  const rate = 8000, n = Math.round(rate * seg);
+  const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(buf, 44).fill(128);
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+// Quanto tempo (ms) uma fala ainda faz sentido depois do evento. Passou disso, é descartada.
+const VOICE_MAX_AGE = { battle_ring_elimination: 7000, battle_ring_elimination_group: 8000, battle_ring_join: 9000, battle_ring_join_group: 10000, battle_ring_shrink_warning: 6000, battle_ring_fight: 8000, battle_ring_round_start: 12000, battle_ring_winner: 20000, battle_ring_draw: 15000 };
+const voiceMaxAge = type => VOICE_MAX_AGE[type] || 15000;
+// Nova rodada: joga fora o que ficou na fila (o que já está tocando termina normalmente)
+function clearStaleVoice() {
+  if (voiceQueue.length || voiceAudioQueue.length) narradorLog(0, 'limpeza', { obs: `nova rodada: ${voiceQueue.length} pedidos e ${voiceAudioQueue.length} áudios descartados` });
+  voiceQueue.length = 0;
+  while (voiceAudioQueue.length) URL.revokeObjectURL(voiceAudioQueue.shift().url);
+  // Esquece as falas da rodada anterior, para a IA não comentar lutas que já acabaram
+  voiceRecentContext.length = 0;
+}
+// Acontecimentos que viram uma fala só quando vários chegam juntos (enquanto o narrador ainda está ocupado).
+// Ex.: 3 quedas seguidas → "Olha quanta gente caindo!" em vez de 3 falas com nomes.
+// Para agrupar outro tipo de evento, acrescente aqui e crie as falas "<tipo>_group" no server.js.
+const VOICE_GROUPABLE = { battle_ring_elimination: 'battle_ring_elimination_group', battle_ring_join: 'battle_ring_join_group' };
 function queueVoiceEvent(eventType, eventData, priority = 1) {
   if (!voiceEnabled) return;
+  // Vitória ou empate: quedas que ainda não foram narradas perderam o sentido
+  if (eventType === 'battle_ring_winner' || eventType === 'battle_ring_draw') {
+    for (let i = voiceQueue.length - 1; i >= 0; i--) {
+      if (/^battle_ring_elimination/.test(voiceQueue[i].eventType)) {
+        narradorLog(voiceQueue[i].id, 'descartado', { tipo: voiceQueue[i].eventType, obs: 'a rodada acabou antes de narrar' });
+        voiceQueue.splice(i, 1);
+      }
+    }
+  }
+  // Já tem um evento do mesmo tipo esperando? Junta os dois numa fala de grupo.
+  if (VOICE_GROUPABLE[eventType]) {
+    const igual = voiceQueue.find(q => q.eventType === eventType || q.eventType === VOICE_GROUPABLE[eventType]);
+    if (igual) {
+      const count = (igual.eventData.count || 1) + 1;
+      igual.eventType = VOICE_GROUPABLE[eventType];
+      igual.eventData = { count, remaining: eventData.remaining ?? igual.eventData.remaining };
+      igual.t = Date.now();
+      igual.priority = Math.max(igual.priority, priority);
+      narradorLog(igual.id, 'agrupado', { tipo: igual.eventType, obs: `${count} juntos` });
+      processVoiceQueue();
+      return;
+    }
+  }
   // Drop low priority events if queue is full
   if (voiceQueue.length >= MAX_VOICE_QUEUE) {
     const lowIdx = voiceQueue.findIndex(q => q.priority < priority);
     if (lowIdx !== -1) {
-      voiceQueue.splice(lowIdx, 1);
+      const fora = voiceQueue.splice(lowIdx, 1)[0];
+      narradorLog(fora.id, 'descartado', { tipo: fora.eventType, obs: 'fila cheia, saiu para dar lugar a um mais importante' });
     } else {
+      narradorLog(++narradorSeq, 'descartado', { tipo: eventType, obs: 'fila cheia' });
       return; // queue full with higher priority
     }
   }
-  voiceQueue.push({ eventType, eventData, priority });
+  const id = ++narradorSeq;
+  narradorLog(id, 'pedido', { tipo: eventType, obs: `prioridade ${priority}, fila ${voiceQueue.length}, dados ${JSON.stringify(eventData).slice(0, 80)}` });
+  voiceQueue.push({ id, eventType, eventData, priority, t: Date.now() });
   processVoiceQueue();
 }
 
 async function processVoiceQueue() {
   if (voiceIsGenerating) return;
   if (voiceQueue.length === 0) return;
+  // Já tem uma fala pronta esperando para tocar: espera. Assim, o que acontecer nesse meio tempo
+  // ainda pode ser agrupado ("olha quanta gente caindo") em vez de virar várias falas atrasadas.
+  if (voiceAudioQueue.length >= 1) { setTimeout(processVoiceQueue, 300); return; }
   if (Date.now() - lastVoiceTime < VOICE_COOLDOWN) {
     setTimeout(processVoiceQueue, VOICE_COOLDOWN - (Date.now() - lastVoiceTime));
     return;
@@ -5111,11 +5327,21 @@ async function processVoiceQueue() {
   // Pick highest priority event
   voiceQueue.sort((a, b) => b.priority - a.priority);
   const event = voiceQueue.shift();
+  if (Date.now() - event.t > voiceMaxAge(event.eventType)) { // fala velha: pula
+    narradorLog(event.id, 'descartado', { tipo: event.eventType, obs: `velha antes de gerar (${((Date.now() - event.t) / 1000).toFixed(1)}s)` });
+    if (voiceQueue.length) setTimeout(processVoiceQueue, 50);
+    return;
+  }
+  const evRound = roundNumber;
+  const tGera = Date.now();
+  narradorLog(event.id, 'gerando', { tipo: event.eventType, obs: `esperou ${((tGera - event.t) / 1000).toFixed(1)}s na fila` });
   voiceIsGenerating = true;
-  document.getElementById('voiceStatusText').textContent = 'Generating...';
+  document.getElementById('voiceStatusText').textContent = T.narradorGerando;
 
   try {
-    const res = await fetch('/api/voice/generate', {
+    const res = NARRADOR_ENSAIO ? new Response(audioMudo(NARRADOR_ENSAIO), { headers: {
+      'X-Commentary-Text': encodeURIComponent(`[ensaio] ${event.eventType} ${JSON.stringify(event.eventData).slice(0, 60)}`),
+      'X-Voice-Cache': 'ensaio' } }) : await fetch('/api/voice/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -5123,13 +5349,27 @@ async function processVoiceQueue() {
         eventData: event.eventData,
         recentContext: voiceRecentContext,
         room: ROOM,
-        voiceId: SUMO_VOICE_ID
+        voiceId: SUMO_VOICE_ID,
+        lang: IDIOMA // o servidor escreve a fala neste idioma (vale mais que LINGUA do .env)
       }),
     });
 
+    if (res.status === 204) { // modo só cache: fala sem áudio salvo. Não ocupa a vez nem corta outra fala
+      narradorLog(event.id, 'pulado', { tipo: event.eventType, obs: 'sem áudio salvo' });
+      return;
+    }
+    if (res.status === 402) {
+      // Limite de gasto de teste do ElevenLabs atingido: desliga o narrador
+      console.warn('Limite de gasto do narrador atingido');
+      voiceQueue.length = 0;
+      if (voiceEnabled) toggleVoiceCommentary();
+      addNotification(T.narradorDesligadoLimite, 'power');
+      document.getElementById('voiceStatusText').textContent = T.narradorLimite;
+      return;
+    }
     if (!res.ok) {
       console.error('Voice API error:', res.status);
-      document.getElementById('voiceStatusText').textContent = 'API Error';
+      document.getElementById('voiceStatusText').textContent = T.narradorErroServico;
       return;
     }
 
@@ -5141,10 +5381,12 @@ async function processVoiceQueue() {
     if (voiceRecentContext.length > MAX_VOICE_CONTEXT) voiceRecentContext.shift();
 
     lastVoiceTime = Date.now();
-    enqueueVoiceAudio(blob, text);
+    narradorLog(event.id, 'gerado', { tipo: event.eventType, texto: text, obs: `${((Date.now() - tGera) / 1000).toFixed(1)}s para gerar, cache=${res.headers.get('X-Voice-Cache') || '?'}` });
+    if (evRound !== roundNumber && event.eventType !== 'battle_ring_winner') { narradorLog(event.id, 'descartado', { tipo: event.eventType, obs: 'rodada mudou durante a geração' }); return; } // rodada mudou durante a geração
+    enqueueVoiceAudio(blob, text, event);
   } catch (err) {
     console.error('Voice commentary error:', err);
-    document.getElementById('voiceStatusText').textContent = 'Error';
+    document.getElementById('voiceStatusText').textContent = T.narradorErro;
   } finally {
     voiceIsGenerating = false;
     // Process next in queue
@@ -5154,37 +5396,61 @@ async function processVoiceQueue() {
   }
 }
 
-function enqueueVoiceAudio(blob, text) {
+function enqueueVoiceAudio(blob, text, event) {
   if (voiceAudioQueue.length >= 3) {
     // Drop oldest
     const old = voiceAudioQueue.shift();
+    narradorLog(old.id, 'descartado', { tipo: old.type, texto: old.text, obs: 'fila de áudio cheia' });
     URL.revokeObjectURL(old.url);
   }
   const url = URL.createObjectURL(blob);
-  voiceAudioQueue.push({ url, text });
+  const item = { url, text, t: event ? event.t : Date.now(), type: event ? event.eventType : '', id: event ? event.id : 0, priority: event ? event.priority : 1 };
+  // Fala mais importante (queda, vitória, início) corta a que está tocando, para narrar o que acabou de acontecer
+  if (voiceIsPlaying && voiceCurrent && item.priority > (voiceCurrent.item.priority || 1)) {
+    narradorLog(voiceCurrent.item.id, 'cortado', { tipo: voiceCurrent.item.type, obs: `interrompido por #${item.id} (${item.type})` });
+    voiceAudioQueue.unshift(item);
+    const cur = voiceCurrent;
+    voiceCurrent = null;
+    cur.audio.onended = null;
+    cur.audio.onerror = null;
+    cur.audio.pause();
+    URL.revokeObjectURL(cur.item.url);
+    playNextVoice();
+    return;
+  }
+  voiceAudioQueue.push(item);
   if (!voiceIsPlaying) playNextVoice();
 }
 
 function playNextVoice() {
   if (voiceAudioQueue.length === 0) {
     voiceIsPlaying = false;
-    document.getElementById('voiceStatusText').textContent = 'Voice Ready';
+    document.getElementById('voiceStatusText').textContent = T.narradorPronto;
     document.getElementById('voiceSubtitle').style.display = 'none';
     return;
   }
-  voiceIsPlaying = true;
   const item = voiceAudioQueue.shift();
+  if (Date.now() - item.t > voiceMaxAge(item.type)) { // áudio que passou do prazo do evento
+    narradorLog(item.id, 'descartado', { tipo: item.type, texto: item.text, obs: `áudio velho (${((Date.now() - item.t) / 1000).toFixed(1)}s)` });
+    URL.revokeObjectURL(item.url);
+    return playNextVoice();
+  }
+  voiceIsPlaying = true;
+  narradorLog(item.id, 'tocando', { tipo: item.type, texto: item.text, obs: `${((Date.now() - item.t) / 1000).toFixed(1)}s depois do evento` });
 
   // Show subtitle
   const subtitleEl = document.getElementById('voiceSubtitle');
   subtitleEl.textContent = item.text;
   subtitleEl.style.display = 'block';
-  document.getElementById('voiceStatusText').textContent = 'Speaking...';
+  document.getElementById('voiceStatusText').textContent = T.narradorFalando;
   document.getElementById('voiceSpeakerIcon').textContent = '🔊';
 
   const audio = new Audio(item.url);
   audio.volume = 0.85;
+  voiceCurrent = { audio, item };
   audio.onended = () => {
+    voiceCurrent = null;
+    narradorLog(item.id, 'fim', { tipo: item.type, obs: `${((Date.now() - item.t) / 1000).toFixed(1)}s depois do evento` });
     URL.revokeObjectURL(item.url);
     document.getElementById('voiceSpeakerIcon').textContent = '🎙️';
     // Keep subtitle visible for 1 second after audio ends
@@ -5195,11 +5461,46 @@ function playNextVoice() {
     playNextVoice();
   };
   audio.onerror = () => {
+    voiceCurrent = null;
     URL.revokeObjectURL(item.url);
     playNextVoice();
   };
   audio.play().catch(() => playNextVoice());
 }
+
+// ===== PAINEL DE STATUS =====
+let voiceBudgetInfo = null;
+async function refreshVoiceBudget() {
+  try {
+    const r = await fetch('/api/voice/budget');
+    if (r.ok) voiceBudgetInfo = await r.json();
+  } catch (e) { voiceBudgetInfo = null; }
+  updateStatusBox();
+}
+function updateStatusBox() {
+  const box = document.getElementById('statusBox');
+  if (!box) return;
+  const estados = { WAITING: 'waiting', COUNTDOWN: 'countdown', ACTIVE: 'fighting', ENDED: 'round over', INTERMISSION: 'intermission' };
+  const vivos = typeof countAlivePlayers === 'function' ? countAlivePlayers() : 0;
+  const lines = [];
+  lines.push(`<b>Game:</b> round ${roundNumber || 0}, ${estados[roundState] || roundState}`);
+  lines.push(`<b>Fighters:</b> ${players.size} (${vivos} alive)`);
+  lines.push(`<b>Narrator:</b> ` + (voiceEnabled ? `<span class="ok">ON</span> · ${document.getElementById('voiceStatusText')?.textContent || ''}` : `<span class="off">OFF</span> (press Voice: OFF)`));
+  if (voiceBudgetInfo) {
+    const pct = voiceBudgetInfo.limitUsd > 0 ? voiceBudgetInfo.spentUsd / voiceBudgetInfo.limitUsd : 0;
+    const cls = pct >= 1 ? 'off' : pct >= 0.8 ? 'warn' : 'ok';
+    lines.push(`<b>ElevenLabs spend:</b> <span class="${cls}">US$ ${voiceBudgetInfo.spentUsd.toFixed(2)} of ${voiceBudgetInfo.limitUsd.toFixed(2)}</span>`);
+    lines.push(`<b>Lines:</b> mode ${voiceBudgetInfo.mode}, text by ${voiceBudgetInfo.llm}`);
+  } else {
+    lines.push(`<b>ElevenLabs spend:</b> <span class="warn">no response from the server</span>`);
+  }
+  lines.push(`<b>Announcer:</b> ` + (window.announcer && window.announcer.enabled ? `<span class="ok">on</span>` : `<span class="off">off</span>`));
+  lines.push(`<b>Fighter chat:</b> ` + (window.banter && window.banter.enabled ? `<span class="ok">on</span>` : `<span class="off">off</span>`));
+  box.innerHTML = lines.join('<br>');
+}
+setInterval(updateStatusBox, 1500);
+setInterval(refreshVoiceBudget, 5000);
+refreshVoiceBudget();
 
 // ===== PROACTIVE VIEWER GREETING =====
 const viewerJoinBatch = [];
@@ -5214,7 +5515,7 @@ const INVITE_INTERVAL = 120; // invite friends every 2 minutes
 function handleViewerJoin(data) {
   // Collect viewers into a batch
   viewerJoinBatch.push({
-    nickname: data.nickname || data.uniqueId || 'Someone',
+    nickname: data.nickname || data.uniqueId || T.alguem,
     uniqueId: data.uniqueId || '',
   });
 
@@ -5238,7 +5539,7 @@ function flushViewerBatch() {
   const names = batch.map(v => v.nickname);
   const nameStr = names.length <= 4
     ? names.join(', ')
-    : names.slice(0, 3).join(', ') + ` dan ${names.length - 3} lagi`;
+    : names.slice(0, 3).join(', ') + T.eMais(names.length - 3);
 
   queueVoiceEvent('battle_ring_viewers_welcome', {
     count: batch.length,
@@ -5254,8 +5555,8 @@ function updateInviteTimer(dt) {
   if (inviteTimer <= 0) {
     inviteTimer = INVITE_INTERVAL;
 
-    // Pick a random language to invite in
-    const languages = ['BM pasar', 'English casual', 'Bahasa Indonesia santai', 'Thai friendly'];
+    // Idioma do convite: o mesmo do jogo
+    const languages = [T.idiomaNome];
     const lang = languages[Math.floor(Math.random() * languages.length)];
 
     queueVoiceEvent('battle_ring_invite_friends', {
@@ -5277,20 +5578,21 @@ window.handleFollow = handleFollow;
 window.handleShare = handleShare;
 window.handleViewerJoin = handleViewerJoin;
 window.testGift = testGift;
-window.spawnBots = spawnBots;
-window.removeBots = removeBots;
+window.toggleVoiceCommentary = toggleVoiceCommentary;
+window.testVoice = testVoice;
 window.socket = null;
 
 // ===== INIT =====
 async function init() {
   await loadAssets();
   setupDebugPanel();
-  connectSocket();
+  if (PONTE) ligarPonte(); else connectSocket();
   setRoundState('WAITING');
   animate();
+  avisarCanhao({ tipo: 'pronto' }); // aperto de mão com o canhão
   
   // Auto-connect to TikTok if ?room= parameter is present
-  if (ROOM) {
+  if (ROOM && !PONTE) {
     console.log('Auto-connecting to room:', ROOM);
     setTimeout(async () => {
       try {
@@ -5302,7 +5604,7 @@ async function init() {
         const data = await res.json();
         if (data.ok) {
           console.log('Auto-connect success:', data);
-          addNotification(`Auto-connect ke @${ROOM}!`, 'power');
+          addNotification(T.conectandoAuto(ROOM), 'power');
         } else {
           console.warn('Auto-connect failed:', data.error);
         }
